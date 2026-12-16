@@ -1,0 +1,946 @@
+/* ==========================================================================
+   Paper Alliances — Europe, 1901
+   A single-screen title scene in the game's own visual language.
+   Background: the game's Europa 1901 board + a pre-rendered mist border.
+   Type: Cinzel, Barlow Semi Condensed, Barlow (the game's bundled fonts).
+   Runtime cost is deliberately tiny: two static WebP images, three fonts,
+   one page of CSS/JS, no blur filters, no animation loops, no external calls.
+   ========================================================================== */
+
+@font-face {
+  font-family: "Cinzel";
+  src: url("assets/fonts/Cinzel-Bold.ttf") format("truetype");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Barlow";
+  src: url("assets/fonts/Barlow-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Barlow Semi Condensed";
+  src: url("assets/fonts/BarlowSemiCondensed-SemiBold.ttf") format("truetype");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  --ink: #07161b;
+  --ink-deep: #041014;
+  --cream: #f5ecd9;
+  --cream-soft: #e7dcc4;
+  --gold: #d7ad6e;
+  --gold-bright: #f0d197;
+  --red-bright: #c24a3e;
+  --line: rgba(234, 214, 177, 0.22);
+  --line-strong: rgba(234, 214, 177, 0.42);
+  --focus: #f2d59e;
+  --font-display: "Cinzel", Georgia, "Times New Roman", serif;
+  --font-ui: "Barlow Semi Condensed", "Barlow", "Segoe UI", Arial, sans-serif;
+  --font-body: "Barlow", "Segoe UI", Arial, sans-serif;
+  --gutter: clamp(22px, 4.6vw, 68px);
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: var(--ink-deep);
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  position: relative;
+  color: var(--cream-soft);
+  font-family: var(--font-body);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+img,
+svg {
+  display: block;
+}
+
+a {
+  color: inherit;
+}
+
+button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+::selection {
+  background: var(--gold);
+  color: #1a1711;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+
+.svg-sprite {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+.skip-link {
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  z-index: 100;
+  padding: 10px 16px;
+  border: 1px solid rgba(244, 205, 161, 0.45);
+  border-radius: 3px;
+  background: #ad3931;
+  color: #fff7e9;
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-decoration: none;
+  transform: translateY(-180%);
+  transition: transform 0.25s var(--ease);
+}
+
+.skip-link:focus {
+  transform: translateY(0);
+}
+
+/* -------------------------------------------------------------------------- *
+ * Scene: the game's 1901 board, a pre-rendered misty border, a soft centre veil
+ * -------------------------------------------------------------------------- */
+.screen {
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  background: #061318 url("assets/img/map-1901.webp") center center / cover no-repeat;
+}
+
+/* The mist image is transparent over the centre of the board and opaque at the
+   edges, so it hugs any viewport shape while leaving the map clear. */
+.screen::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: url("assets/img/mist-border.webp") center center / 100% 100% no-repeat;
+}
+
+/* A quiet pool of darkness behind the wordmark and menu for legibility. */
+.screen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: radial-gradient(
+      ellipse 72% 52% at 50% 47%,
+      rgba(4, 14, 18, 0.44) 0%,
+      rgba(4, 14, 18, 0.36) 34%,
+      rgba(4, 14, 18, 0.14) 64%,
+      rgba(4, 14, 18, 0) 84%
+    ),
+    linear-gradient(
+      180deg,
+      rgba(4, 14, 18, 0.28) 0%,
+      rgba(4, 14, 18, 0) 20%,
+      rgba(4, 14, 18, 0) 72%,
+      rgba(4, 14, 18, 0.38) 100%
+    );
+}
+
+.screen__content {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  max-width: 1500px;
+  height: 100%;
+  margin: 0 auto;
+  padding: clamp(22px, 5vh, 46px) var(--gutter);
+}
+
+.rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  padding-block: 8px;
+  text-align: center;
+}
+
+/* -------------------------------------------------------------------------- *
+ * Eyebrow
+ * -------------------------------------------------------------------------- */
+.eyebrow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  color: var(--gold);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  line-height: 1.4;
+  text-transform: uppercase;
+  text-shadow: 0 1px 12px rgba(0, 0, 0, 0.7);
+}
+
+.eyebrow::before,
+.eyebrow::after {
+  content: "";
+  flex-shrink: 0;
+  width: clamp(34px, 5vw, 72px);
+  height: 1px;
+}
+
+.eyebrow::before {
+  background: linear-gradient(90deg, rgba(215, 173, 110, 0), rgba(215, 173, 110, 0.82));
+}
+
+.eyebrow::after {
+  background: linear-gradient(90deg, rgba(215, 173, 110, 0.82), rgba(215, 173, 110, 0));
+}
+
+.eyebrow__mark {
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  filter: drop-shadow(0 4px 9px rgba(0, 0, 0, 0.55));
+}
+
+/* -------------------------------------------------------------------------- *
+ * Wordmark — one line, centred, in the game's Cinzel
+ * -------------------------------------------------------------------------- */
+.wordmark {
+  margin: clamp(16px, 2.8vh, 26px) 0 clamp(24px, 4vh, 38px);
+  color: var(--cream);
+  font-family: var(--font-display);
+  font-size: clamp(1.65rem, 8.6vw, 6.6rem);
+  font-weight: 700;
+  letter-spacing: 0.012em;
+  line-height: 1;
+  text-align: center;
+  text-transform: uppercase;
+  white-space: nowrap;
+  text-shadow: 0 2px 2px rgba(0, 0, 0, 0.6), 0 8px 32px rgba(0, 0, 0, 0.62);
+}
+
+/* -------------------------------------------------------------------------- *
+ * Download bar and the three platform rows
+ * -------------------------------------------------------------------------- */
+.download-menu {
+  width: min(100%, 408px);
+}
+
+.ui-button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  height: 58px;
+  padding: 0 16px 0 18px;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  color: var(--cream);
+  font-family: var(--font-ui);
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: 0.018em;
+  line-height: 1;
+  text-align: left;
+  text-decoration: none;
+  white-space: nowrap;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 0.22s ease, border-color 0.22s ease, color 0.22s ease,
+    box-shadow 0.22s ease, transform 0.16s ease;
+}
+
+.ui-button__icon {
+  flex-shrink: 0;
+  width: 21px;
+  height: 21px;
+}
+
+.ui-button__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ui-button__arrow {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  margin-left: auto;
+  transition: transform 0.3s var(--ease);
+}
+
+.ui-button__meta {
+  flex-shrink: 0;
+  margin-left: auto;
+  color: rgba(232, 210, 169, 0.82);
+  font-family: var(--font-ui);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+.ui-button__meta + .ui-button__arrow {
+  margin-left: 3px;
+  color: var(--gold-bright);
+}
+
+/* Primary action: the game's wax-red menu bar. */
+.ui-button--download {
+  background: linear-gradient(180deg, #c34b3f 0%, #ad3931 56%, #992d27 100%);
+  border-color: rgba(247, 207, 163, 0.45);
+  color: #fff8ea;
+  box-shadow: 0 15px 32px -15px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.24);
+}
+
+.ui-button--download .ui-button__icon {
+  color: #ffefd5;
+}
+
+.ui-button--download:hover {
+  background: linear-gradient(180deg, #cf5447 0%, #b83f36 56%, #a2332c 100%);
+  border-color: rgba(248, 220, 179, 0.7);
+}
+
+.ui-button--download:hover .ui-button__arrow {
+  transform: translateX(3px);
+}
+
+.ui-button--download[aria-expanded="true"] .ui-button__arrow,
+.ui-button--download[aria-expanded="true"]:hover .ui-button__arrow {
+  transform: rotate(90deg);
+}
+
+.ui-button:active {
+  transform: translateY(1px);
+}
+
+.ui-button--download:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+
+.ui-button--download:focus-visible .ui-button__arrow {
+  transform: translateX(3px);
+}
+
+/* The platform list expands smoothly from zero height. */
+.platform-options {
+  display: grid;
+  grid-template-rows: 1fr;
+  margin-top: 10px;
+  transition: grid-template-rows 0.48s var(--ease), margin-top 0.36s var(--ease);
+}
+
+.platform-options__inner {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.js .platform-options {
+  grid-template-rows: 0fr;
+  margin-top: 0;
+  pointer-events: none;
+}
+
+.js .download-menu.is-open .platform-options {
+  grid-template-rows: 1fr;
+  margin-top: 10px;
+  pointer-events: auto;
+}
+
+.js .platform-options .ui-button--platform {
+  opacity: 0;
+  transform: translateY(-9px);
+  transition: opacity 0.2s ease, transform 0.2s ease, background-color 0.22s ease,
+    border-color 0.22s ease, color 0.22s ease, box-shadow 0.22s ease;
+}
+
+.js .download-menu.is-open .ui-button--platform {
+  opacity: 1;
+  transform: none;
+  animation: platform-in 0.46s var(--ease) both;
+}
+
+.js .download-menu.is-open .ui-button--platform:nth-child(1) {
+  animation-delay: 0.06s;
+}
+
+.js .download-menu.is-open .ui-button--platform:nth-child(2) {
+  animation-delay: 0.13s;
+}
+
+.js .download-menu.is-open .ui-button--platform:nth-child(3) {
+  animation-delay: 0.2s;
+}
+
+@keyframes platform-in {
+  from {
+    opacity: 0;
+    transform: translateY(-9px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Platform rows: dark petrol bars with brass icons, like the lobby menu. */
+.ui-button--platform {
+  height: 54px;
+  padding: 0 15px 0 17px;
+  border-color: rgba(234, 214, 177, 0.24);
+  background: rgba(8, 29, 36, 0.93);
+  color: var(--cream);
+  font-size: 18px;
+  box-shadow: 0 10px 24px -16px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 247, 230, 0.06);
+}
+
+.ui-button--platform .ui-button__icon {
+  color: var(--gold);
+}
+
+.ui-button--windows {
+  border-color: rgba(234, 214, 177, 0.38);
+}
+
+.ui-button--platform:hover {
+  background: rgba(17, 48, 57, 0.96);
+  border-color: rgba(234, 214, 177, 0.56);
+}
+
+.ui-button--platform:hover .ui-button__arrow {
+  transform: translateX(3px);
+}
+
+.ui-button--platform:focus-visible {
+  outline: none;
+  border-color: var(--focus);
+  box-shadow: inset 0 0 0 1px var(--focus), 0 0 0 1px rgba(242, 213, 158, 0.34),
+    0 10px 24px -16px rgba(0, 0, 0, 0.85);
+}
+
+.ui-button--platform:focus-visible .ui-button__arrow {
+  transform: translateX(3px);
+}
+
+/* Linux and macOS: in the same list, clearly marked unavailable, explain on click. */
+.ui-button--unavailable {
+  border-color: rgba(234, 214, 177, 0.15);
+  background: rgba(6, 23, 29, 0.86);
+  color: rgba(236, 228, 210, 0.69);
+  cursor: pointer;
+}
+
+.ui-button--unavailable:hover {
+  background: rgba(10, 33, 40, 0.94);
+  border-color: rgba(234, 214, 177, 0.32);
+}
+
+.ui-button--unavailable:focus-visible {
+  border-color: var(--focus);
+  box-shadow: inset 0 0 0 1px var(--focus), 0 0 0 1px rgba(242, 213, 158, 0.28);
+}
+
+.ui-button--unavailable .ui-button__icon {
+  color: rgba(232, 216, 185, 0.72);
+}
+
+.ui-button__meta--soon {
+  color: rgba(215, 193, 156, 0.66);
+  font-size: 9.5px;
+  letter-spacing: 0.12em;
+}
+
+/* -------------------------------------------------------------------------- *
+ * Small credits trigger, top-right
+ * -------------------------------------------------------------------------- */
+.corner-credits {
+  position: absolute;
+  top: clamp(16px, 3.4vh, 30px);
+  right: var(--gutter);
+  z-index: 4;
+  padding: 6px 0;
+  color: rgba(229, 215, 190, 0.72);
+  font-family: var(--font-ui);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  line-height: 1.4;
+  text-transform: uppercase;
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.7);
+  transition: color 0.22s ease;
+}
+
+.corner-credits:hover {
+  color: var(--cream);
+}
+
+.corner-credits:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+
+/* -------------------------------------------------------------------------- *
+ * In-UI notice for Linux / macOS
+ * -------------------------------------------------------------------------- */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: clamp(18px, 4vh, 30px);
+  z-index: 80;
+  width: max-content;
+  max-width: min(520px, calc(100vw - 32px));
+  padding: 12px 16px 12px 15px;
+  border: 1px solid rgba(234, 214, 177, 0.32);
+  border-left: 2px solid var(--gold);
+  border-radius: 3px;
+  background: rgba(7, 28, 34, 0.98);
+  color: var(--cream-soft);
+  box-shadow: 0 20px 46px -20px rgba(0, 0, 0, 0.9), inset 0 1px 0 rgba(255, 247, 230, 0.06);
+  font-family: var(--font-body);
+  font-size: 13.5px;
+  line-height: 1.52;
+  text-align: left;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, 10px);
+  transition: opacity 0.26s ease, transform 0.34s var(--ease);
+}
+
+.toast.is-visible {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+/* -------------------------------------------------------------------------- *
+ * Credits dialog, styled as an in-game panel
+ * -------------------------------------------------------------------------- */
+.credits-dialog {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: none;
+  flex-direction: column;
+  width: min(600px, calc(100vw - 32px));
+  max-height: min(84dvh, 650px);
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid rgba(234, 214, 177, 0.38);
+  border-radius: 4px;
+  background: linear-gradient(180deg, #0d2b33 0%, #0a2027 100%);
+  color: var(--cream-soft);
+  box-shadow: 0 44px 100px -34px rgba(0, 0, 0, 0.96), inset 0 1px 0 rgba(255, 246, 228, 0.08);
+}
+
+.credits-dialog[open] {
+  display: flex;
+}
+
+.credits-dialog::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 2px;
+  background: linear-gradient(90deg, var(--red-bright) 0%, var(--gold) 44%, transparent 92%);
+  opacity: 0.9;
+}
+
+.credits-dialog::backdrop {
+  background: rgba(2, 9, 12, 0.78);
+}
+
+.credits-dialog__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+  flex-shrink: 0;
+  padding: 25px 28px 17px;
+  border-bottom: 1px solid rgba(234, 214, 177, 0.14);
+}
+
+.credits-dialog__kicker {
+  margin-bottom: 7px;
+  color: var(--gold);
+  font-family: var(--font-ui);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+
+.credits-dialog h2 {
+  color: var(--cream);
+  font-family: var(--font-display);
+  font-size: clamp(1.55rem, 3.4vw, 1.95rem);
+  font-weight: 700;
+  line-height: 1.08;
+  letter-spacing: 0.015em;
+  text-transform: uppercase;
+}
+
+.credits-dialog__close {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border: 1px solid rgba(234, 214, 177, 0.25);
+  border-radius: 3px;
+  background: rgba(4, 16, 20, 0.42);
+  color: var(--cream);
+  transition: background-color 0.22s ease, border-color 0.22s ease;
+}
+
+.credits-dialog__close svg {
+  width: 18px;
+  height: 18px;
+}
+
+.credits-dialog__close:hover {
+  border-color: var(--gold);
+  background: rgba(20, 49, 57, 0.8);
+}
+
+.credits-dialog__close:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+
+.credits-dialog__body {
+  padding: 20px 28px 26px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(215, 173, 110, 0.44) transparent;
+}
+
+.credits-dialog__body::-webkit-scrollbar {
+  width: 8px;
+}
+
+.credits-dialog__body::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 99px;
+  background: rgba(215, 173, 110, 0.4);
+  background-clip: padding-box;
+}
+
+.credits-dialog__body section + section {
+  margin-top: 17px;
+}
+
+.credits-dialog h3 {
+  margin-bottom: 5px;
+  color: var(--gold);
+  font-family: var(--font-ui);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+
+.credits-dialog__body p {
+  color: #bdc5ba;
+  font-family: var(--font-body);
+  font-size: 14px;
+  line-height: 1.68;
+  text-wrap: pretty;
+}
+
+.credits-dialog__body code {
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.045);
+  color: #ddcfac;
+  font-family: ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+  font-size: 0.88em;
+}
+
+/* -------------------------------------------------------------------------- *
+ * Phones
+ * -------------------------------------------------------------------------- */
+@media (max-width: 760px) {
+  .screen {
+    background-position: 51% 48%;
+  }
+
+  .screen::after {
+    background: radial-gradient(
+        ellipse 92% 46% at 50% 47%,
+        rgba(4, 14, 18, 0.48) 0%,
+        rgba(4, 14, 18, 0.38) 38%,
+        rgba(4, 14, 18, 0.14) 68%,
+        rgba(4, 14, 18, 0) 86%
+      ),
+      linear-gradient(180deg, rgba(4, 14, 18, 0.26) 0%, rgba(4, 14, 18, 0) 22%, rgba(4, 14, 18, 0) 74%, rgba(4, 14, 18, 0.32) 100%);
+  }
+
+  .screen__content {
+    padding: max(20px, env(safe-area-inset-top)) 20px max(20px, env(safe-area-inset-bottom));
+  }
+
+  .rail {
+    padding-block: 6px;
+  }
+
+  .eyebrow {
+    gap: 9px;
+    font-size: 10px;
+    letter-spacing: 0.16em;
+  }
+
+  .eyebrow::before,
+  .eyebrow::after {
+    width: 28px;
+  }
+
+  .eyebrow__mark {
+    width: 28px;
+    height: 28px;
+  }
+
+  .wordmark {
+    margin: 15px 0 25px;
+    letter-spacing: 0.006em;
+  }
+
+  .download-menu {
+    width: 100%;
+    max-width: 370px;
+  }
+
+  .ui-button {
+    height: 56px;
+    padding: 0 14px 0 16px;
+    font-size: 18px;
+  }
+
+  .ui-button--platform {
+    height: 53px;
+    font-size: 17.5px;
+  }
+
+  .ui-button__meta {
+    font-size: 9.5px;
+    letter-spacing: 0.1em;
+  }
+
+  .ui-button__meta--soon {
+    font-size: 8.5px;
+    letter-spacing: 0.08em;
+  }
+
+  .corner-credits {
+    top: max(13px, env(safe-area-inset-top));
+    right: 20px;
+    font-size: 8.5px;
+    letter-spacing: 0.15em;
+  }
+
+  .credits-dialog__head {
+    padding: 21px 20px 15px;
+  }
+
+  .credits-dialog__body {
+    padding: 17px 20px 22px;
+  }
+
+  .credits-dialog__close {
+    width: 36px;
+    height: 36px;
+  }
+}
+
+@media (max-width: 340px) {
+  .screen__content {
+    padding-inline: 16px;
+  }
+
+  .corner-credits {
+    right: 16px;
+  }
+
+  .eyebrow {
+    font-size: 9px;
+    gap: 7px;
+  }
+
+  .eyebrow__mark {
+    width: 25px;
+    height: 25px;
+  }
+
+  .eyebrow::before,
+  .eyebrow::after {
+    width: 20px;
+  }
+}
+
+/* -------------------------------------------------------------------------- *
+ * Short windows (landscape phones, small browser windows)
+ * -------------------------------------------------------------------------- */
+@media (max-height: 560px) {
+  .screen__content {
+    padding-block: 14px;
+  }
+
+  .rail {
+    padding-block: 2px;
+  }
+
+  .wordmark {
+    margin: 10px 0 15px;
+  }
+
+  .ui-button {
+    height: 47px;
+    font-size: 17px;
+  }
+
+  .ui-button--platform {
+    height: 44px;
+    font-size: 16px;
+  }
+
+  .platform-options__inner {
+    gap: 6px;
+  }
+
+  .platform-options,
+  .js .download-menu.is-open .platform-options {
+    margin-top: 6px;
+  }
+
+  .corner-credits {
+    top: 10px;
+  }
+}
+
+@media (max-height: 400px) and (min-width: 480px) {
+  .screen__content {
+    padding-top: 9px;
+    padding-bottom: 9px;
+  }
+
+  .eyebrow {
+    font-size: 9.5px;
+  }
+
+  .eyebrow__mark {
+    width: 24px;
+    height: 24px;
+  }
+
+  .eyebrow::before,
+  .eyebrow::after {
+    width: 30px;
+  }
+
+  .wordmark {
+    margin: 7px 0 11px;
+  }
+
+  .ui-button {
+    height: 42px;
+    font-size: 16px;
+  }
+
+  .ui-button--platform {
+    height: 40px;
+    font-size: 15px;
+  }
+
+  .platform-options__inner {
+    gap: 5px;
+  }
+
+  .platform-options,
+  .js .download-menu.is-open .platform-options {
+    margin-top: 5px;
+  }
+
+  .corner-credits {
+    top: 6px;
+  }
+}
+
+/* -------------------------------------------------------------------------- *
+ * Reduced motion: keep the reveal, drop the movement
+ * -------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-delay: 0s !important;
+    transition-duration: 0.001ms !important;
+  }
+
+  .js .download-menu.is-open .ui-button--platform {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+}

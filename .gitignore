@@ -1,0 +1,4 @@
+.chrome-profile/
+*.log
+*.part
+assets/audio/
