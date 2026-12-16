@@ -4,7 +4,8 @@
    Background: the game's Europa 1901 board + a pre-rendered mist border.
    Type: Cinzel, Barlow Semi Condensed, Barlow (the game's bundled fonts).
    Runtime cost is deliberately tiny: two static WebP images, three fonts,
-   one page of CSS/JS, no blur filters, no animation loops, no external calls.
+   one page of CSS/JS, one same-origin release manifest and no third-party
+   scripts, trackers or animation loops.
    ========================================================================== */
 
 @font-face {
@@ -377,11 +378,72 @@ p {
   transform: translateX(3px);
 }
 
+/* The latest release's version and age stay visible even while the menu is
+   closed, so the user knows what the Download button will offer. */
+.release-stamp {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  width: 100%;
+  margin-top: 10px;
+  overflow: hidden;
+  color: rgba(226, 203, 162, 0.86);
+  font-family: var(--font-ui);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  line-height: 1.5;
+  text-align: center;
+  text-overflow: ellipsis;
+  text-shadow: 0 1px 9px rgba(0, 0, 0, 0.72);
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.release-stamp > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.release-stamp__dot {
+  flex-shrink: 0;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--gold);
+  box-shadow: 0 0 0 3px rgba(215, 173, 110, 0.12);
+}
+
+.release-stamp[data-state="loading"] .release-stamp__dot {
+  animation: stamp-pulse 1.1s ease-in-out infinite;
+}
+
+.release-stamp[data-state="error"] .release-stamp__dot {
+  background: #e38a74;
+  box-shadow: 0 0 0 3px rgba(227, 138, 116, 0.14);
+}
+
+.release-stamp[data-state="empty"] .release-stamp__dot {
+  background: rgba(232, 216, 185, 0.58);
+  box-shadow: 0 0 0 3px rgba(232, 216, 185, 0.1);
+}
+
+@keyframes stamp-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+html:not(.js) .release-stamp {
+  display: none;
+}
+
 /* The platform list expands smoothly from zero height. */
 .platform-options {
   display: grid;
   grid-template-rows: 1fr;
-  margin-top: 10px;
+  margin-top: 12px;
   transition: grid-template-rows 0.48s var(--ease), margin-top 0.36s var(--ease);
 }
 
@@ -390,7 +452,25 @@ p {
   flex-direction: column;
   gap: 8px;
   min-height: 0;
-  overflow: hidden;
+  max-height: min(48dvh, 430px);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: rgba(215, 173, 110, 0.42) transparent;
+  scrollbar-width: thin;
+}
+
+.platform-options__inner > * {
+  flex-shrink: 0;
+}
+
+.platform-options__inner::-webkit-scrollbar {
+  width: 6px;
+}
+
+.platform-options__inner::-webkit-scrollbar-thumb {
+  border-radius: 99px;
+  background: rgba(215, 173, 110, 0.38);
 }
 
 .js .platform-options {
@@ -401,7 +481,7 @@ p {
 
 .js .download-menu.is-open .platform-options {
   grid-template-rows: 1fr;
-  margin-top: 10px;
+  margin-top: 12px;
   pointer-events: auto;
 }
 
@@ -418,15 +498,15 @@ p {
   animation: platform-in 0.46s var(--ease) both;
 }
 
-.js .download-menu.is-open .ui-button--platform:nth-child(1) {
+.js .download-menu.is-open .os-group:nth-child(1) .ui-button--platform {
   animation-delay: 0.06s;
 }
 
-.js .download-menu.is-open .ui-button--platform:nth-child(2) {
+.js .download-menu.is-open .os-group:nth-child(2) .ui-button--platform {
   animation-delay: 0.13s;
 }
 
-.js .download-menu.is-open .ui-button--platform:nth-child(3) {
+.js .download-menu.is-open .os-group:nth-child(3) .ui-button--platform {
   animation-delay: 0.2s;
 }
 
@@ -456,7 +536,15 @@ p {
   color: var(--gold);
 }
 
-.ui-button--windows {
+.ui-button--asset {
+  padding: 0 15px 0 17px;
+}
+
+.ui-button--asset .ui-button__label {
+  min-width: 0;
+}
+
+.os-group--recommended .ui-button--platform {
   border-color: rgba(234, 214, 177, 0.38);
 }
 
@@ -480,32 +568,205 @@ p {
   transform: translateX(3px);
 }
 
-/* Linux and macOS: in the same list, clearly marked unavailable, explain on click. */
-.ui-button--unavailable {
-  border-color: rgba(234, 214, 177, 0.15);
-  background: rgba(6, 23, 29, 0.86);
-  color: rgba(236, 228, 210, 0.69);
-  cursor: pointer;
+/* OS groups: a quiet brass heading, then one dark petrol bar per package. */
+.release-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
 }
 
-.ui-button--unavailable:hover {
-  background: rgba(10, 33, 40, 0.94);
-  border-color: rgba(234, 214, 177, 0.32);
+.release-groups[hidden],
+.release-state[hidden] {
+  display: none !important;
 }
 
-.ui-button--unavailable:focus-visible {
-  border-color: var(--focus);
-  box-shadow: inset 0 0 0 1px var(--focus), 0 0 0 1px rgba(242, 213, 158, 0.28);
+.os-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 
-.ui-button--unavailable .ui-button__icon {
-  color: rgba(232, 216, 185, 0.72);
+.os-group__title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 2px;
+  color: var(--gold);
+  font-family: var(--font-ui);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.17em;
+  line-height: 1.45;
+  text-align: left;
+  text-shadow: 0 1px 9px rgba(0, 0, 0, 0.7);
+  text-transform: uppercase;
 }
 
-.ui-button__meta--soon {
-  color: rgba(215, 193, 156, 0.66);
+.os-group__icon {
+  flex-shrink: 0;
+  width: 14px;
+  height: 14px;
+}
+
+.os-group__badge {
+  margin-left: auto;
+  padding: 2px 6px;
+  border: 1px solid rgba(215, 173, 110, 0.34);
+  border-radius: 2px;
+  color: var(--gold-bright);
+  font-size: 8px;
+  letter-spacing: 0.13em;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.os-group__items {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.release-missing {
+  padding: 1px 3px 0;
+  color: rgba(226, 213, 186, 0.68);
+  font-family: var(--font-body);
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: center;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.7);
+}
+
+.release-footer {
+  margin-top: -3px;
+  text-align: right;
+}
+
+.release-footer__link,
+.release-state__link {
+  color: var(--gold);
+  font-family: var(--font-ui);
   font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.13em;
+  line-height: 1.5;
+  text-decoration: underline;
+  text-decoration-color: rgba(215, 173, 110, 0.45);
+  text-underline-offset: 3px;
+  text-transform: uppercase;
+  transition: color 0.2s ease, text-decoration-color 0.2s ease;
+}
+
+.release-footer__link:hover,
+.release-state__link:hover {
+  color: var(--gold-bright);
+  text-decoration-color: currentColor;
+}
+
+.release-footer__link:focus-visible,
+.release-state__link:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+
+/* Loading, empty, missing-release and error states live in the same slot as
+   the download list, so the menu never shows stale or dead platform buttons. */
+.release-state {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 7px;
+  padding: 15px 17px 16px;
+  border: 1px solid rgba(234, 214, 177, 0.2);
+  border-left: 2px solid var(--gold);
+  border-radius: 3px;
+  background: rgba(6, 23, 29, 0.92);
+  color: #c4c9be;
+  box-shadow: 0 10px 24px -16px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 247, 230, 0.06);
+  font-family: var(--font-body);
+  font-size: 13px;
+  line-height: 1.55;
+  text-align: left;
+}
+
+.release-state--loading {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  color: var(--cream-soft);
+}
+
+html:not(.js) .release-state--loading {
+  display: none;
+}
+
+.release-state--error {
+  border-left-color: #d47c68;
+}
+
+.release-state__title {
+  color: var(--cream);
+  font-family: var(--font-ui);
+  font-size: 11.5px;
+  font-weight: 600;
   letter-spacing: 0.12em;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+
+.release-state__message {
+  text-wrap: pretty;
+}
+
+.release-state__retry {
+  margin-top: 1px;
+  padding: 7px 11px;
+  border: 1px solid rgba(234, 214, 177, 0.34);
+  border-radius: 2px;
+  background: rgba(18, 47, 55, 0.62);
+  color: var(--gold-bright);
+  font-family: var(--font-ui);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.13em;
+  line-height: 1.2;
+  text-transform: uppercase;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+.release-state__retry:hover {
+  border-color: var(--gold);
+  background: rgba(27, 61, 69, 0.86);
+  color: #fff3d9;
+}
+
+.release-state__retry:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.release-state__spinner {
+  flex-shrink: 0;
+  width: 13px;
+  height: 13px;
+  border: 2px solid rgba(215, 173, 110, 0.26);
+  border-top-color: var(--gold);
+  border-radius: 50%;
+  animation: release-spin 0.8s linear infinite;
+}
+
+@keyframes release-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.release-state--static {
+  display: block;
+}
+
+.release-state--static .release-state__link {
+  display: inline;
 }
 
 /* -------------------------------------------------------------------------- *
@@ -536,38 +797,6 @@ p {
   outline: 2px solid var(--focus);
   outline-offset: 3px;
   border-radius: 2px;
-}
-
-/* -------------------------------------------------------------------------- *
- * In-UI notice for Linux / macOS
- * -------------------------------------------------------------------------- */
-.toast {
-  position: fixed;
-  left: 50%;
-  bottom: clamp(18px, 4vh, 30px);
-  z-index: 80;
-  width: max-content;
-  max-width: min(520px, calc(100vw - 32px));
-  padding: 12px 16px 12px 15px;
-  border: 1px solid rgba(234, 214, 177, 0.32);
-  border-left: 2px solid var(--gold);
-  border-radius: 3px;
-  background: rgba(7, 28, 34, 0.98);
-  color: var(--cream-soft);
-  box-shadow: 0 20px 46px -20px rgba(0, 0, 0, 0.9), inset 0 1px 0 rgba(255, 247, 230, 0.06);
-  font-family: var(--font-body);
-  font-size: 13.5px;
-  line-height: 1.52;
-  text-align: left;
-  opacity: 0;
-  pointer-events: none;
-  transform: translate(-50%, 10px);
-  transition: opacity 0.26s ease, transform 0.34s var(--ease);
-}
-
-.toast.is-visible {
-  opacity: 1;
-  transform: translate(-50%, 0);
 }
 
 /* -------------------------------------------------------------------------- *
@@ -787,9 +1016,22 @@ p {
     letter-spacing: 0.1em;
   }
 
-  .ui-button__meta--soon {
-    font-size: 8.5px;
-    letter-spacing: 0.08em;
+  .release-stamp {
+    margin-top: 9px;
+    font-size: 9px;
+    letter-spacing: 0.11em;
+  }
+
+  .release-groups {
+    gap: 12px;
+  }
+
+  .os-group__title {
+    font-size: 10px;
+  }
+
+  .os-group__badge {
+    font-size: 7.5px;
   }
 
   .corner-credits {
@@ -864,6 +1106,28 @@ p {
     font-size: 16px;
   }
 
+  .release-stamp {
+    margin-top: 6px;
+    font-size: 8.5px;
+  }
+
+  .release-groups {
+    gap: 10px;
+  }
+
+  .os-group {
+    gap: 4px;
+  }
+
+  .os-group__items {
+    gap: 5px;
+  }
+
+  .release-state {
+    padding: 10px 13px 11px;
+    font-size: 12px;
+  }
+
   .platform-options__inner {
     gap: 6px;
   }
@@ -912,6 +1176,18 @@ p {
     font-size: 15px;
   }
 
+  .release-groups {
+    gap: 8px;
+  }
+
+  .os-group__title {
+    font-size: 9px;
+  }
+
+  .release-missing {
+    font-size: 10.5px;
+  }
+
   .platform-options__inner {
     gap: 5px;
   }
@@ -942,5 +1218,10 @@ p {
     animation: none;
     opacity: 1;
     transform: none;
+  }
+
+  .release-state__spinner,
+  .release-stamp[data-state="loading"] .release-stamp__dot {
+    animation: none;
   }
 }

@@ -1,0 +1,51 @@
+name: Sync latest game release
+
+on:
+  schedule:
+    # Safety-net polling (four times a day). Private-repo Actions minutes are
+    # metered, so the game repo's release event normally dispatches this
+    # workflow immediately instead (see docs/game-repo-release-notify.yml).
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+  repository_dispatch:
+    types: [game-release]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-latest-game-release
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Check out the website repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Mirror the latest player downloads and update the manifest
+        env:
+          GAME_REPO_TOKEN: ${{ secrets.GAME_REPO_TOKEN }}
+          SITE_TOKEN: ${{ github.token }}
+          UPSTREAM_REPO: AlzeLemon/DiplomacyGame
+          SITE_REPO: ${{ github.repository }}
+        run: node scripts/sync_release.mjs
+
+      - name: Commit the manifest when it changed
+        run: |
+          if git diff --quiet -- releases.json; then
+            echo "The latest release has not changed; nothing to commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add releases.json
+          git commit -m "chore: sync latest game release"
+          git push

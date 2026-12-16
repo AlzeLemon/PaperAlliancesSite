@@ -1,115 +1,150 @@
 # Paper Alliances — Europe, 1901
 
 A single-screen title scene for **Paper Alliances**, built from the game's own
-material. The game's Europa 1901 board fills the screen, dissolves into dark
-smoke and pale steam at the edges, and the title sits centred over it on one
-line. The only action is a **Download** button that opens three platform bars:
-**Windows**, **Linux** and **macOS**.
+board, typefaces and wax-red menu language. The page now has a **latest-release
+download menu**: one card notes the current version and how recently it was
+released, and the packages are grouped and sorted by OS.
 
-**Open it:** serve this folder with any static server.
+## Quick preview
 
 ```powershell
 # from the repository root
-python -m http.server 8090 --directory website
+python -m http.server 8090
 # → http://127.0.0.1:8090/
 ```
 
-No build step is needed to serve the page. It makes no external requests: no
-trackers, analytics, remote fonts, CDNs, video or audio. The server above is
-only for local preview; any static host works.
+No build step is required. The page reads `releases.json` from this folder. The
+committed manifest starts in the empty state ("No release published yet");
+after the sync workflow has run it contains the mirrored downloads.
+
+To exercise every UI state without waiting for a real release:
+
+```powershell
+node scripts/cdp_check.mjs
+```
+
+The QA script uses local fixtures and writes screenshots plus `report.json` to
+`../website-preview/`.
 
 ---
 
-## Art direction
+## How the downloads work
 
-- **Background:** the actual 1901 board from the game, not a painted stand-in.
-  It is cropped cleanly from `Build/AtlasReview/Overview.png` (inside the
-  wooden frame) and gently graded towards the site's candle-lit palette:
-  slightly calmer colour, cooler shadows and a little more depth. The resulting
-  1920 × 1080 board is `assets/img/map-1901.webp` (161 KB).
-- **Foggy borders:** a purpose-built RGBA overlay, `assets/img/mist-border.webp`
-  (1440 × 810, 73 KB). It is transparent over the middle of the board and builds
-  out of three layers toward the edges: a dark petrol vignette, billowing
-  smoke bands, and pale cool-to-warm steam caught in the cloud peaks. It hugs
-  any viewport because the overlay is stretched to the screen edges while the
-  board itself stays `cover`-cropped.
-- **Centre light:** a single CSS radial gradient sits over the board, darkening
-  just enough beneath the title and menu for them to read without flattening
-  the map. No blur filters, blend-mode stacks or animated textures are used.
-- **Title:** "PAPER ALLIANCES" on **one line**, centred in the game's Cinzel
-  Bold, cream on dark, with a restrained two-layer shadow.
-- **Menu:** the game's wax-red Download bar and dark petrol platform bars with
-  brass icons and near-square corners, sized like the in-game title menu.
-- **Type:** only the game's bundled fonts — Cinzel Bold, Barlow Semi Condensed
-  SemiBold and Barlow Regular. No Instrument Serif or Crimson Text remains.
-- **Copy:** none beyond the name, "Europe / 1901", the platform labels and the
-  word "Credits". The description, footer and feature copy were removed.
+`AlzeLemon/DiplomacyGame` is private, so a browser on a static website cannot
+call its Releases API directly without exposing a token. Instead:
 
-### Composition
+```
+AlzeLemon/DiplomacyGame · latest stable GitHub Release
+        │  read-only GAME_REPO_TOKEN (server side only)
+        ▼
+PaperAlliancesSite · .github/workflows/sync-release.yml
+        │  recognizes player packages by name
+        │  mirrors them into a release in PaperAlliancesSite
+        │  writes releases.json
+        ▼
+index.html + script.js
+        │  fetch('releases.json') — same-origin, no token
+        ▼
+GitHub Release download URLs in the visitor's browser
+```
 
-The eyebrow mark, one-line title and Download menu form one centred stack,
-centred both horizontally and vertically. Opening the platform list grows the
-stack while it stays centred (the layout settles smoothly with the height
-transition). Verified centred at 1440 × 900, 1920 × 1080, 390 × 844, 360 × 640,
-320 × 568 and 844 × 390, both closed and open.
+- **No secret is shipped to the browser.** `releases.json` contains only public
+  version metadata and mirror download URLs.
+- **The mirror is a normal GitHub Release in this repository.** Old
+  `game-r…` mirror releases are preserved so a previously shared link does not
+  break during an update.
+- **The workflow fails closed:** if the token is missing, an upstream request
+  fails or an upload breaks, `releases.json` is not replaced. A draft mirror is
+  resumed on the next run; a changed asset gets a fresh mirror tag.
+- **No generated-at timestamp** is written, so an unchanged release produces no
+  commit churn and an unchanged re-run does not re-upload a 1.3 GB package.
+- **Scheduling is cost-aware.** The site workflow has a four-times-a-day
+  safety-net check, a manual Run workflow button, and a `repository_dispatch`
+  trigger. The optional bridge in
+  [`docs/game-repo-release-notify.yml`](docs/game-repo-release-notify.yml)
+  asks the site to sync as soon as a release is published.
 
-`CREDITS` is a small, low-contrast label in the top-right corner — the only
-persistent element outside the centred stack. Nothing else sits at the bottom
-of the screen. It opens a short modal panel for map, rules, type and build
-credits.
+Full setup, asset naming rules and edge-case behavior:
+**[RELEASES.md](RELEASES.md)**.
 
----
+### Publish a release: quick version
 
-## The Download interaction
+1. In **`AlzeLemon/DiplomacyGame` → Releases**, draft a release with a new tag
+   such as `v1.2.3`.
+2. Attach all OS packages to that **one** release, named like
+   `PaperAlliances-Windows-x64.zip`, `PaperAlliances-Linux-x64.tar.gz` or
+   `PaperAlliances-macOS-universal.dmg`. Unsupported suffixes, server packages
+   and checksum files are ignored.
+3. Publish it as a stable release (not a draft, pre-release unchecked).
+4. Let the optional release-event workflow start the sync, run
+   **Actions → Sync latest game release** in `PaperAlliancesSite`, or wait for
+   the scheduled check.
 
-`Download` is a real button with `aria-expanded` and `aria-controls`. Clicking
-it (or pressing Enter / Space) adds `.is-open` to the menu:
-
-1. The platform list's CSS grid row grows from `0fr` to `1fr`.
-2. **Windows**, **Linux** and **macOS** rows arrive with a 60/130/200 ms stagger
-   and a short fade-and-lift animation. The Download arrow rotates from right
-   to down.
-3. A second click, Escape or a click outside closes the list; focus stays on
-   the Download button when Escape is used.
-4. Closed rows are `inert` and `aria-hidden`, so they are not tabbable or in the
-   accessibility tree. With JavaScript off, the three rows are plain visible
-   links/buttons beneath Download and the Windows download still works.
-
-| Button | State | What happens |
-| --- | --- | --- |
-| **Windows** | Available | Downloads `downloads/PaperAlliances-Windows-x64.zip` (x64 · 1.3 GB) |
-| **Linux** | Not available yet | Shows a notice: there is no playable Linux build; the Linux package is a dedicated server, not a game client. |
-| **macOS** | Not available yet | Shows a notice: there is no macOS player build; the current player and its adjudicator are Windows x64 only. |
-
-The unavailable rows are honest and clickable for an explanation rather than
-pointing at fake files or being quietly hidden.
+One-time secrets and repository visibility are covered in
+[RELEASES.md](RELEASES.md). In short: add a read-only fine-grained
+`GAME_REPO_TOKEN` secret in this repository, and make this website repository
+public if anonymous visitors should be able to download.
 
 ---
 
-## Efficiency
+## What the site does
 
-The page is deliberately small and quiet:
+### Download menu
 
-| Resource | Decoded size |
-| --- | --- |
-| `map-1901.webp` | 161.0 KB |
-| `mist-border.webp` | 73.1 KB |
-| Cinzel Bold | 67.2 KB |
-| Barlow Semi Condensed SemiBold | 107.2 KB |
-| Barlow Regular | 101.6 KB |
-| CSS + JS + HTML | 34.1 KB |
-| Favicon | 1.8 KB |
-| **Total, page load** | **≈ 546 KB, 9 requests** |
+- A persistent release line under **Download** reads
+  `Latest release · v1.2.3 · 2 hours ago` (or `just now`, days, months, years).
+  It refreshes every minute while the page is open. Hovering it shows the
+  exact local date and time.
+- Opening **Download** shows packages grouped under **Windows**, **Linux** and
+  **macOS** headings, with architecture, format and file size on each button.
+  OS order is Windows → Linux → macOS; a detected desktop visitor sees their
+  own OS first with a **Your device** badge. Windows, macOS, Linux, Android,
+  iOS/tablet and unknown-OS cases are handled by the detector; mobile and
+  unknown systems keep the plain order.
+- Each button's accessible name and title include the full filename, version,
+  OS, architecture, format, size and release recency.
+- A missing OS is stated honestly (`No build in this release: Linux · macOS.`).
+- **No release yet**, **release has no matching packages**, **loading** and
+  **manifest request failed** are separate, styled states with a **Try again**
+  button where it helps. There are no dead download buttons or stale fallback
+  links.
+- A long list scrolls inside its own capped region, while the page itself stays
+  fixed. Wheel input is let through only when that list actually overflows.
+- `releases.json` is validated before rendering: schema version, HTTPS-only
+  links, known OS values, valid date/size/filenames. Anything invalid produces
+  the error state rather than a broken link. All release text is inserted with
+  `textContent`, never `innerHTML`.
+- OS detection is best-effort and never required: if it fails, the normal OS
+  order remains. Android, iPadOS desktop-mode and ChromeOS are not mislabelled
+  as desktop Linux/macOS.
+- Release recency uses the upstream `publishedAt`, so a later asset replacement
+  does not pretend the build is newer. Future timestamps caused by clock skew
+  clamp to `just now`.
+- Without JavaScript, the download list is hidden behind a short `<noscript>`
+  explanation and a link to the releases page.
 
-- Two static WebP images, three local font files, one HTML, one CSS, one tiny
-  JS file. No JS libraries or frameworks.
-- No ongoing animations when idle (`getAnimations()` running = 0); the only
-  motion is the Download reveal and the dismissible notice.
-- No `backdrop-filter`, blur filters, canvas, WebGL, video or audio loops.
-- The mist border is pre-rendered at 1440 × 810 and stretched to the viewport;
-  the board is 1920 × 1080 and cover-cropped.
-- No external requests at runtime.
-- `prefers-reduced-motion` keeps the reveal instantaneous instead of animated.
+### Title scene
+
+- **Background:** the actual 1901 board from the game, cropped cleanly from
+  `Build/AtlasReview/Overview.png` and gently graded to the site's candle-lit
+  palette (`assets/img/map-1901.webp`, 1920 × 1080).
+- **Foggy borders:** a purpose-built RGBA overlay
+  (`assets/img/mist-border.webp`) with transparent centre and dark petrol
+  vignette/smoke/steam at the edges. The board is `cover`-cropped; the mist
+  stretches to the viewport edges.
+- **Centre light:** one radial veil behind the title and menu for legibility.
+- **Title:** "PAPER ALLIANCES" on one line in Cinzel Bold, cream on dark.
+- **Menu:** the game's wax-red Download bar, dark petrol platform rows, brass
+  icons and near-square corners.
+- **Type:** only the game's bundled Cinzel Bold, Barlow Regular and Barlow Semi
+  Condensed SemiBold (SIL OFL).
+- **Credits:** a small top-right trigger opens a modal with updated copy; the
+  old hard-coded "Windows only / does not exist yet" build claim has been
+  removed because releases now drive the available platforms.
+
+The eyebrow, one-line title, Download control, release line and open list form
+one centred stack, horizontally and vertically, at every tested viewport. The
+page itself never scrolls.
 
 ---
 
@@ -117,97 +152,92 @@ The page is deliberately small and quiet:
 
 | Path | Purpose |
 | --- | --- |
-| `index.html` | Centred one-line title, Download control, three platform rows, credits dialog, icon sprite and metadata. |
-| `styles.css` | Board + mist scene layers, gauntlet-tested responsive type, Download animation, dialog, notice and centring rules. |
-| `script.js` | Download open/close, notices, credits dialog, keyboard handling and page scroll lock. |
-| `assets/img/map-1901.webp` | Graded crop of the game's Europa 1901 board, 1920 × 1080. |
-| `assets/img/mist-border.webp` | Pre-rendered smoke/steam border with transparency in the centre. |
+| `index.html` | Title scene, Download control, release summary, state containers, `<noscript>` fallback, credits dialog, icon sprite and metadata. |
+| `styles.css` | Board/mist scene, responsive type, Download reveal, release summary, OS groups, loading/error/empty states, dialog and scroll containment. |
+| `script.js` | Reads and validates `releases.json`; formats version/recency/size; detects visitor OS; renders grouped downloads; loading/retry/error handling; menu, keyboard, credits and page scroll lock. |
+| `releases.json` | Generated manifest read by the page. Committed as `status: "empty"` until the first sync. |
+| `.github/workflows/sync-release.yml` | Scheduled/manual/dispatch workflow: mirror latest stable game release, update manifest. |
+| `scripts/sync_release.mjs` | Sync implementation: GitHub API calls, package filtering, streaming download/upload, idempotent mirroring, atomic manifest write. |
+| `scripts/release-utils.mjs` | Pure naming classifier, OS sorting, version normalization and manifest builders shared by the sync and page tests. |
+| `scripts/release-utils.test.mjs` | Unit tests for naming aliases, ignored assets, sort order, version/date/URL validation. |
+| `scripts/sync_release.test.mjs` | Integration test with a mock GitHub API: first sync, idempotent re-run, asset additions/replacements, new versions, upload failure/resume, empty/unpublished edge cases. |
+| `scripts/cdp_check.mjs` | Dependency-free headless Chrome QA using a local fixture server: visual, layout, accessibility, OS detection, loading/retry/error, overflow, wheel-lock and reduced-motion checks. |
+| `scripts/prepare_assets.py`, `scripts/package_windows.py` | Legacy source-project helpers retained for asset/package preparation; not required to serve the site. |
+| `assets/img/map-1901.webp`, `assets/img/mist-border.webp` | Scene backgrounds. |
 | `assets/fonts/` | Cinzel Bold, Barlow Regular, Barlow Semi Condensed SemiBold + SIL OFL texts. |
-| `downloads/` | Windows x64 ZIP, `.sha256` sidecar, `build.json`, `zip-verify.json`. |
-| `og-image.jpg` | 1200 × 630 share card composed from the same board, mist, title and Download bar. |
+| `og-image.jpg` | 1200 × 630 share card. |
 | `favicon-32.png`, `apple-touch-icon.png`, `assets/img/icon-64.png` | Envelope-seal site icons. |
-| `scripts/prepare_assets.py` | Rebuilds the board crop, mist overlay, icons and share card from the game project. |
-| `scripts/package_windows.py` | Re-packages `Build/Current` and refreshes checksum/build metadata. |
-| `scripts/cdp_check.mjs` | Headless-Chrome visual, interaction, layout and weight QA. |
+| `RELEASES.md` | Publishing, one-time setup, naming contract and troubleshooting. |
+| `docs/game-repo-release-notify.yml` | Optional copy into the game repository for immediate release-event sync. |
 
-`website-preview/` (one level above this folder) holds the current visual QA:
-`desktop-closed.png`, `desktop-open.png`, `desktop-linux-notice.png`,
-`mobile-open.png`, `landscape-open.png` and `report.json`.
+`downloads/` is no longer part of this repository. Release binaries live as
+GitHub Release assets; nothing large is committed to git.
 
 ---
 
-## Download
-
-- **File:** [downloads/PaperAlliances-Windows-x64.zip](downloads/PaperAlliances-Windows-x64.zip)
-- **Size:** 1,322,775,413 bytes (1.3 GB) — Windows x64
-- **SHA-256:** `c4a69bd4d3e90f334a60e69330f7e1ff31f50890e113ed2224b187140b04562d`
-- **Packaged:** 16 December 2026 from `Build/Current`
-- **Contents:** every file from `Build/Current` under `PaperAlliances/`, plus
-  `READ_ME_FIRST.txt` at the archive root with extract, play and control notes.
-- **Verified:** full zip CRC check (`zipfile.testzip()`), 436 entries; HTTP HEAD
-  returns `200` with the exact byte count.
-
-**Linux and macOS players do not exist yet.** The game README says the bundled
-rules adjudicator is a Windows executable and phase resolution needs Windows;
-`Adjudicator.cs` invokes `congress-adjudicator.exe`; only Windows build support
-is installed in the local Unity editor; and the Linux artefact in
-`Build/DedicatedServer` is a server, not a client. When native player builds
-exist, add them to `downloads/` and turn the matching unavailable button into a
-link.
-
----
-
-## QA — latest headless-Chrome run
-
-Tested at 1440 × 900, 1920 × 1080, 390 × 844, 360 × 640, 320 × 568 and
-844 × 390:
-
-- Console errors, page errors, failed requests, bad responses, external
-  requests: **0 / 0 / 0 / 0 / 0**
-- Title: **one line** at every tested size (CSS `nowrap`, one client-rect line)
-  and horizontally centred; the whole stack is centred both axes when closed
-  and open at every tested size; every element is inside the viewport
-- Scroll: `scrollHeight == innerHeight`, `overflow: hidden`, and simulated
-  wheel gestures in both directions leave `scrollY` at **0**
-- Description removed (`hasDescription: false`); footer removed
-  (`footer`/`.foot` count 0); no "Pass and Play" footer copy in the DOM
-- Backgrounds: `map-1901.webp` is the `cover` background; `mist-border.webp`
-  is the pseudo-element overlay; the radial centre veil is present
-- Idle animations: **0**; page load: **9 resources / ≈ 546 KB decoded**
-- Download menu: 0 px, `inert`, `aria-hidden` when closed; mid-animation sample
-  **143 px** with **16 running animations**; final **178 px**, all three opacities
-  1, labels Windows / Linux / macOS, `aria-expanded="true"`
-- Keyboard: Enter opens, Tab lands on the Windows link, Escape closes and
-  returns focus to `#download-toggle`; collapsed rows cannot receive focus
-- Unavailable rows: Linux and macOS notices display correctly, stay open, fit
-  on mobile, do not scroll the page
-- Credits dialog: opens modally, fits at 1440 × 900 (600 × 487), Escape closes
-  it and returns focus to the Credits trigger
-- Reduced motion: menu opens, 0 running animations, rows immediately opacity 1
-- Windows download endpoint: HTTP **200**, content-length **1322775413**
-
-Reproduce:
+## Tests and QA
 
 ```powershell
-python website/scripts/prepare_assets.py
-python website/scripts/package_windows.py
+# dependency-free Node tests (Node 20+; uses the built-in test runner)
+node --test scripts/release-utils.test.mjs scripts/sync_release.test.mjs
 
-# terminal 1
-python -m http.server 8090 --directory website
-# terminal 2
-node website/scripts/cdp_check.mjs
+# headless browser QA (Chrome or Edge; set CHROME_PATH if it is elsewhere)
+node scripts/cdp_check.mjs
 ```
 
-`prepare_assets.py` uses Python with Pillow + NumPy. `cdp_check.mjs` expects
-Chrome at the path at the top of the file and the site on port 8090; it writes
-its screenshots and `report.json` to `website-preview/`. Change those constants
-if your environment differs.
+The browser check starts its own temporary server on a random local port, swaps
+`releases.json` fixtures between scenarios, and verifies:
+
+- No external browser requests, page errors, console errors or unexpected bad
+  responses. The intentional HTTP 500 during the retry test is logged separately.
+- No idle animations; reduced-motion mode has zero running animations.
+- Menu closed: zero height, `inert`, `aria-hidden`, links cannot take focus.
+  Enter opens; Tab lands on a real download button; Escape closes and returns
+  focus to Download; outside click closes.
+- Release summary shows `v1.2.3` and `2 hours ago` (and updates to `4 hours ago`
+  via a clock-focus check) without refetching. Accessible names include version
+  and recency.
+- OS groups appear in the expected order, with the visitor OS first and badged;
+  Linux-visitor and Android-visitor cases are both tested.
+- Missing-OS notice, no-downloads release, no-release manifest, invalid schema,
+  slow loading, HTTP 500 + Try again recovery, internal list scrolling while
+  `window.scrollY` stays 0, credits modal and updated build copy.
+- Layouts at 1440 × 900, 1920 × 1080, 390 × 844, 360 × 640, 320 × 568 and
+  844 × 390: one-line centred title, centred rail both axes, everything inside
+  the viewport, document scroll height/width equal to the viewport.
+
+Screenshots and `report.json` are written to `../website-preview/` (outside the
+git worktree). If no Chrome/Edge exists at the default Windows path, pass
+`CHROME_PATH` to a Chromium executable.
+
+The sync integration test uses a local mock GitHub API and checks compressed
+fixture bytes; it does not hit GitHub or require tokens. A real sync test is
+best done after adding `GAME_REPO_TOKEN`:
+
+```powershell
+# in PaperAlliancesSite → Actions → Sync latest game release → Run workflow
+# or locally with a read-only game token and a write site token:
+$env:GAME_REPO_TOKEN = '…'
+$env:SITE_TOKEN = '…'
+$env:SITE_REPO = 'AlzeLemon/PaperAlliancesSite'
+node scripts/sync_release.mjs
+```
 
 ---
 
 ## Deploying
 
-Upload this folder's contents as static files. For social previews, replace the
-relative `og:image` / `twitter:image` values in `index.html` with absolute URLs
-once the final domain is known. No server-side logic is needed; the ZIP is a
-normal static file.
+Serve the repository root as static files. There is no runtime server, database
+or framework. `releases.json` must be deployed alongside `index.html`; `.github`,
+docs, scripts and tests are not required by the static host.
+
+- If you use GitHub Pages from a branch, the workflow's `releases.json` commit
+  redeploys the page. If you use a host that builds on push (Netlify, Vercel,
+  Cloudflare Pages, etc.), connect the repository normally.
+- A private repository's Releases are only downloadable to signed-in users with
+  access. Make `PaperAlliancesSite` public when anonymous downloads are wanted.
+- For social previews, replace the relative `og:image` / `twitter:image` values
+  in `index.html` with absolute URLs once the final domain is known.
+- Update the fixed `https://github.com/AlzeLemon/PaperAlliancesSite/releases`
+  fallback links in `script.js` / `index.html` if the website repository is ever
+  renamed.

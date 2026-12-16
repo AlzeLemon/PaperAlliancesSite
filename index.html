@@ -4,20 +4,20 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Paper Alliances — Europe, 1901</title>
-  <meta name="description" content="Paper Alliances is a grand strategy campaign inspired by Diplomacy. Seven powers, eighteen supply centres, and one map of Europe in 1901. Download for Windows.">
+  <meta name="description" content="Paper Alliances is a grand strategy campaign inspired by Diplomacy. Seven powers, eighteen supply centres, and one map of Europe in 1901. Download the latest release for Windows, Linux or macOS.">
   <meta name="theme-color" content="#061318">
   <meta name="color-scheme" content="dark">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Paper Alliances">
   <meta property="og:title" content="Paper Alliances — Europe, 1901">
-  <meta property="og:description" content="A grand strategy campaign inspired by Diplomacy. Seven powers, eighteen supply centres, and one map of Europe. Download for Windows x64.">
+  <meta property="og:description" content="A grand strategy campaign inspired by Diplomacy. Seven powers, eighteen supply centres, and one map of Europe. Download the latest release for your OS.">
   <meta property="og:image" content="og-image.jpg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="The Europa 1901 map fading into dark mist, with PAPER ALLIANCES centred in Cinzel over it.">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Paper Alliances — Europe, 1901">
-  <meta name="twitter:description" content="A grand strategy campaign inspired by Diplomacy. Download for Windows x64.">
+  <meta name="twitter:description" content="A grand strategy campaign inspired by Diplomacy. Download the latest release for Windows, Linux or macOS.">
   <meta name="twitter:image" content="og-image.jpg">
   <link rel="icon" href="favicon-32.png" type="image/png" sizes="32x32">
   <link rel="icon" href="assets/img/icon-64.png" type="image/png" sizes="64x64">
@@ -81,6 +81,7 @@
             type="button"
             aria-expanded="false"
             aria-controls="platform-options"
+            aria-describedby="release-summary"
             data-download-toggle
           >
             <svg class="ui-button__icon" aria-hidden="true"><use href="#i-download"></use></svg>
@@ -88,43 +89,24 @@
             <svg class="ui-button__arrow" aria-hidden="true"><use href="#i-arrow-right"></use></svg>
           </button>
 
-          <div class="platform-options" id="platform-options" data-platform-options aria-label="Choose a platform">
+          <p class="release-stamp" id="release-summary" aria-live="polite" data-release-summary>
+            <span class="release-stamp__dot" aria-hidden="true"></span>
+            <span data-release-summary-text>Checking the latest release…</span>
+          </p>
+
+          <div class="platform-options" id="platform-options" role="region" aria-label="Download by operating system" data-platform-options>
             <div class="platform-options__inner">
-              <a
-                class="ui-button ui-button--platform ui-button--windows"
-                href="downloads/PaperAlliances-Windows-x64.zip"
-                download="PaperAlliances-Windows-x64.zip"
-                title="Download Paper Alliances for Windows x64 — ZIP, 1.3 GB"
-              >
-                <svg class="ui-button__icon" aria-hidden="true"><use href="#i-windows"></use></svg>
-                <span class="ui-button__label">Windows</span>
-                <span class="ui-button__meta">x64 <span aria-hidden="true">·</span> 1.3 GB</span>
-                <svg class="ui-button__arrow" aria-hidden="true"><use href="#i-arrow-right"></use></svg>
-              </a>
-
-              <button
-                class="ui-button ui-button--platform ui-button--unavailable"
-                type="button"
-                aria-disabled="true"
-                data-unavailable="Linux"
-                data-unavailable-message="Linux has no playable build yet. The Linux package in this project is a dedicated server for hosting matches, not a game client."
-              >
-                <svg class="ui-button__icon" aria-hidden="true"><use href="#i-terminal"></use></svg>
-                <span class="ui-button__label">Linux</span>
-                <span class="ui-button__meta ui-button__meta--soon">Not available yet</span>
-              </button>
-
-              <button
-                class="ui-button ui-button--platform ui-button--unavailable"
-                type="button"
-                aria-disabled="true"
-                data-unavailable="macOS"
-                data-unavailable-message="macOS has no player build yet. The current player and its bundled rules adjudicator are Windows x64 only."
-              >
-                <svg class="ui-button__icon" aria-hidden="true"><use href="#i-command"></use></svg>
-                <span class="ui-button__label">macOS</span>
-                <span class="ui-button__meta ui-button__meta--soon">Not available yet</span>
-              </button>
+              <div class="release-state release-state--loading" data-release-state role="status">
+                <span class="release-state__spinner" aria-hidden="true"></span>
+                <span>Checking the latest release…</span>
+              </div>
+              <div class="release-groups" data-release-groups hidden></div>
+              <noscript>
+                <p class="release-state release-state--static">
+                  Downloads need JavaScript to read the latest release.
+                  <a href="https://github.com/AlzeLemon/PaperAlliancesSite/releases">Open the releases page</a>.
+                </p>
+              </noscript>
             </div>
           </div>
         </div>
@@ -158,11 +140,9 @@
       </section>
       <section>
         <h3>Build</h3>
-        <p>Unity 7 Alpha (7000.0.0a10) <span aria-hidden="true">·</span> Windows x64 <span aria-hidden="true">·</span> 16 December 2026. Only the Windows player is available; native Linux and macOS player builds do not exist yet.</p>
+        <p>Paper Alliances is built with Unity 7 Alpha (7000.0.0a10). The Download menu lists the packages attached to the latest published game release, with their version, OS, architecture and release date.</p>
       </section>
     </div>
   </dialog>
-
-  <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
 </body>
 </html>
