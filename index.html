@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Paper Alliances — Europe, 1901</title>
   <meta name="description" content="Paper Alliances is a grand strategy campaign inspired by Diplomacy. Seven powers, eighteen supply centres, and one map of Europe in 1901. Download the latest release for Windows, Linux or macOS.">
-  <meta name="theme-color" content="#061318">
+  <meta name="theme-color" content="#07161b">
   <meta name="color-scheme" content="dark">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Paper Alliances">
@@ -25,7 +25,8 @@
   <link rel="preload" href="assets/fonts/Cinzel-Bold.ttf" as="font" type="font/ttf" crossorigin>
   <link rel="preload" href="assets/fonts/BarlowSemiCondensed-SemiBold.ttf" as="font" type="font/ttf" crossorigin>
   <link rel="preload" href="assets/fonts/Barlow-Regular.ttf" as="font" type="font/ttf" crossorigin>
-  <link rel="preload" href="assets/img/map-1901.webp" as="image" fetchpriority="high">
+  <link rel="preload" href="assets/fonts/CrimsonText-Regular.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="preload" as="image" href="assets/img/map-1901-1920.webp" imagesrcset="assets/img/map-1901-1920.webp 1920w, assets/img/map-1901.webp 3840w" imagesizes="(min-width: 981px) 3840px, 100vw" type="image/webp" fetchpriority="high">
   <link rel="stylesheet" href="styles.css">
   <script>document.documentElement.classList.add('js');</script>
   <script src="script.js" defer></script>
@@ -47,6 +48,9 @@
     <symbol id="i-arrow-right" viewBox="0 0 24 24">
       <path d="M4.5 12h14.2m0 0-5.2-5.2M18.7 12l-5.2 5.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
     </symbol>
+    <symbol id="i-external" viewBox="0 0 24 24">
+      <path d="M9 5.5h9.5V15M18.1 5.9 5.8 18.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
     <symbol id="i-windows" viewBox="0 0 24 24">
       <path d="M3 5.6 10.4 4.5v7H3V5.6Zm9-.3L21 3.7v7.8h-9V5.3ZM3 12.5h7.4v7L3 18.4v-5.9Zm9 0h9v7.8l-9-1.3v-6.5Z" fill="currentColor"/>
     </symbol>
@@ -62,17 +66,36 @@
     </symbol>
   </svg>
 
-  <main class="screen" id="top">
-    <button class="corner-credits" type="button" aria-haspopup="dialog" aria-label="Credits and licences" data-open-credits>Credits</button>
+  <div class="scene" data-scene>
+    <!-- The map layer alone zooms when Download opens; HUD panels stay still. -->
+    <div class="scene__map" aria-hidden="true">
+      <picture class="scene__map-picture">
+        <source type="image/webp" srcset="assets/img/map-1901-1920.webp 1920w, assets/img/map-1901.webp 3840w" sizes="(min-width: 981px) 3840px, 100vw">
+        <img class="scene__map-image" src="assets/img/map-1901-1920.webp" width="3840" height="2160" alt="" fetchpriority="high" decoding="async">
+      </picture>
+    </div>
+    <div class="scene__shade" aria-hidden="true"></div>
 
-    <div class="screen__content">
-      <section class="rail" aria-labelledby="site-title">
+    <!-- Decluttered version of the main game's campaign header: a phase plaque and rules. -->
+    <header class="phase-bar" aria-label="Scenario phase">
+      <span class="phase-bar__rule" aria-hidden="true"></span>
+      <div class="phase-plaque">
+        <span class="phase-plaque__diamond" aria-hidden="true"></span>
+        <span class="phase-plaque__text">Spring 1901</span>
+        <span class="phase-plaque__diamond" aria-hidden="true"></span>
+      </div>
+      <span class="phase-bar__rule" aria-hidden="true"></span>
+    </header>
+
+    <main class="stage">
+      <section class="hero" aria-labelledby="site-title">
         <p class="eyebrow">
           <svg class="eyebrow__mark" aria-hidden="true"><use href="#i-envelope"></use></svg>
           <span>Europe / 1901</span>
         </p>
 
-        <h1 class="wordmark" id="site-title">Paper Alliances</h1>
+        <h1 class="wordmark" id="site-title"><span>Paper</span><span>Alliances</span></h1>
+        <p class="hero__tagline">Seven powers. Eighteen supply centres. One Europe.</p>
 
         <div class="download-menu" data-download-menu>
           <button
@@ -92,6 +115,7 @@
           <p class="release-stamp" id="release-summary" aria-live="polite" data-release-summary>
             <span class="release-stamp__dot" aria-hidden="true"></span>
             <span data-release-summary-text>Checking the latest release…</span>
+            <span class="release-stamp__badge" data-release-badge hidden>Dev build</span>
           </p>
 
           <div class="platform-options" id="platform-options" role="region" aria-label="Download by operating system" data-platform-options>
@@ -111,8 +135,42 @@
           </div>
         </div>
       </section>
-    </div>
-  </main>
+
+      <!-- Letterpaper panel in the main game's message-board style. -->
+      <aside class="message-board" aria-labelledby="message-board-title">
+        <header class="message-board__bar">
+          <svg class="message-board__icon" aria-hidden="true"><use href="#i-envelope"></use></svg>
+          <h2 id="message-board-title">Message Board</h2>
+          <span class="message-board__folio" aria-hidden="true">No. 01</span>
+        </header>
+        <div class="message-board__paper">
+          <p class="message-board__dateline">The Campaign · Europe</p>
+          <p class="message-board__lead">Seven powers wake to the spring of 1901. Across eighteen supply centres, old friendships are tested and every promise has a price.</p>
+          <p class="message-board__body">Play Pass and Play with two to seven players, or take the campaign online.</p>
+          <ul class="message-board__stats" aria-label="At a glance">
+            <li><strong>7</strong><span>Powers</span></li>
+            <li><strong>18</strong><span>Centres</span></li>
+            <li><strong>2–7</strong><span>Players</span></li>
+          </ul>
+        </div>
+      </aside>
+    </main>
+
+    <footer class="scene-footer">
+      <button class="credits-trigger" type="button" aria-haspopup="dialog" aria-label="Credits and licences" data-open-credits>Credits</button>
+
+      <!-- Wax-red campaign plaque from the game's bottom-right corner, repurposed for itch.io.
+           Replace the href with the dedicated Paper Alliances page once it is live. -->
+      <a class="itch-cta" href="https://alzelemon.itch.io/" target="_blank" rel="noopener noreferrer" aria-label="Visit AlzeLemon on itch.io (opens in a new tab)">
+        <img class="itch-cta__icon" src="assets/img/itchio-icon.svg" width="32" height="29" alt="">
+        <span class="itch-cta__copy">
+          <span class="itch-cta__kicker">AlzeLemon on</span>
+          <img class="itch-cta__wordmark" src="assets/img/itchio-wordmark.svg" width="94" height="24" alt="itch.io">
+        </span>
+        <svg class="itch-cta__arrow" aria-hidden="true"><use href="#i-external"></use></svg>
+      </a>
+    </footer>
+  </div>
 
   <dialog class="credits-dialog" id="credits-dialog" aria-labelledby="credits-title">
     <header class="credits-dialog__head">
@@ -128,7 +186,11 @@
     <div class="credits-dialog__body">
       <section>
         <h3>The board</h3>
-        <p>The background is the game's own Europa 1901 campaign board. Its relief combines NASA Blue Marble colour, NOAA ETOPO 2022 elevation and Natural Earth shorelines with a 1900 historical basemap; the map geometry derives from Godip's classical map.</p>
+        <p>The background is drawn from the game's own Europa 1901 terrain cartography. Its relief combines NASA Blue Marble colour, NOAA ETOPO 2022 elevation and Natural Earth shorelines with a 1900 historical basemap; the map geometry derives from Godip's classical map.</p>
+      </section>
+      <section>
+        <h3>Campaign interface</h3>
+        <p>The phase bar, parchment panels and wax-red plaques follow the campaign interface of Paper Alliances. This page is a hand-built static companion to the game.</p>
       </section>
       <section>
         <h3>Rules &amp; adjudication</h3>
@@ -136,7 +198,11 @@
       </section>
       <section>
         <h3>Typefaces</h3>
-        <p>Cinzel, Barlow and Barlow Semi Condensed are bundled with the game and used here under the SIL Open Font License 1.1.</p>
+        <p>Cinzel, Barlow, Barlow Semi Condensed and Crimson Text are bundled with the game and used here under the SIL Open Font License 1.1.</p>
+      </section>
+      <section>
+        <h3>itch.io</h3>
+        <p>The itch.io name and logo belong to itch corp. and are used here to link to AlzeLemon's itch.io page.</p>
       </section>
       <section>
         <h3>Build</h3>

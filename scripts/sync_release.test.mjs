@@ -27,6 +27,7 @@ async function readBody(req) {
 async function startMock() {
   const state = {
     release: null,
+    prereleases: [],
     upstreamAssets: [],
     siteReleases: [],
     nextMirrorId: 500,
@@ -55,8 +56,15 @@ async function startMock() {
       }
 
       if (p === `/repos/${UP}/releases/latest` && req.method === 'GET') {
-        if (!state.release) return json(res, 404, { message: 'Not Found' });
+        if (!state.release || state.release.draft || state.release.prerelease) {
+          return json(res, 404, { message: 'Not Found' });
+        }
         return json(res, 200, state.release);
+      }
+
+      if (p === `/repos/${UP}/releases` && req.method === 'GET') {
+        const stable = state.release && !state.release.draft && !state.release.prerelease ? [state.release] : [];
+        return json(res, 200, [...state.prereleases, ...stable]);
       }
 
       let match = new RegExp(`^/repos/${UP}/releases/(\\d+)/assets$`).exec(p);
@@ -137,7 +145,13 @@ async function startMock() {
         }
         if (typeof data.name === 'string') release.name = data.name;
         if (typeof data.body === 'string') release.body = data.body;
-        if (data.make_latest === 'true') state.latestMirrorId = release.id;
+        if (typeof data.prerelease === 'boolean') release.prerelease = data.prerelease;
+        if (data.make_latest === 'true') {
+          if (release.draft || release.prerelease) {
+            return json(res, 422, { message: 'drafts and pre-releases cannot be set as latest' });
+          }
+          state.latestMirrorId = release.id;
+        }
         return json(res, 200, release);
       }
 
@@ -193,13 +207,13 @@ async function startMock() {
   };
 }
 
-function makeRelease(id, tag, publishedAt, assets = []) {
+function makeRelease(id, tag, publishedAt, assets = [], options = {}) {
   const release = {
     id,
     tag_name: tag,
     name: `Paper Alliances ${tag}`,
     draft: false,
-    prerelease: false,
+    prerelease: !!options.prerelease,
     created_at: publishedAt,
     published_at: publishedAt,
     html_url: `https://github.com/${UP}/releases/tag/${encodeURIComponent(tag)}`,
@@ -241,6 +255,7 @@ test('mirrors only classified assets, stays idempotent and survives updates and 
     // 1. No published release yet.
     let manifest = await sync();
     assert.equal(manifest.status, 'empty');
+    assert.equal(manifest.prerelease, false);
     assert.deepEqual(JSON.parse(await fs.readFile(manifestPath, 'utf8')), manifest);
     assert.equal(mock.state.siteReleases.length, 0);
 
@@ -259,6 +274,7 @@ test('mirrors only classified assets, stays idempotent and survives updates and 
     assert.equal(manifest.status, 'ready');
     assert.equal(manifest.version, '1.2.3');
     assert.equal(manifest.tag, 'v1.2.3');
+    assert.equal(manifest.prerelease, false);
     assert.equal(manifest.publishedAt, '2026-12-16T20:00:00.000Z');
     assert.deepEqual(
       manifest.downloads.map((item) => item.filename),
@@ -394,6 +410,63 @@ test('mirrors only classified assets, stays idempotent and survives updates and 
     assert.equal(manifest.status, 'empty');
     assert.deepEqual(manifest.downloads, []);
     assert.equal(mock.state.siteReleases.length, mirrorCount);
+
+    // 10. No stable release yet: fall back to the newest published pre-release and label it.
+    const devSetup = makeRelease(
+      505,
+      'v0.1dev',
+      '2026-12-17T19:01:51Z',
+      [{ id: 6001, name: 'Paper-Alliances-Windows-x64.zip', content: 'dev-windows-payload' }],
+      { prerelease: true }
+    );
+    mock.state.release = null;
+    mock.state.prereleases = [devSetup.release];
+    mock.state.upstreamAssets = devSetup.upstreamAssets;
+    const stableMirrorId = mock.state.latestMirrorId;
+    manifest = await sync();
+    assert.equal(manifest.status, 'ready');
+    assert.equal(manifest.version, '0.1dev');
+    assert.equal(manifest.tag, 'v0.1dev');
+    assert.equal(manifest.prerelease, true);
+    assert.equal(manifest.publishedAt, '2026-12-17T19:01:51.000Z');
+    assert.deepEqual(manifest.downloads.map((item) => item.filename), ['Paper-Alliances-Windows-x64.zip']);
+    assert.equal(mock.state.siteReleases.length, mirrorCount + 1);
+    const devMirror = mock.state.siteReleases.at(-1);
+    assert.equal(devMirror.prerelease, true);
+    assert.equal(devMirror.draft, false);
+    assert.equal(mock.state.latestMirrorId, stableMirrorId, 'a dev-build mirror must not replace the stable latest mirror');
+    assert.ok(manifest.downloads[0].url.includes(`/download/${devMirror.tag_name}/`));
+    assert.ok(devMirror.body.includes('pre-release (development build)'));
+    assert.ok(logs.some((line) => line.includes('newest published pre-release v0.1dev')));
+    const devMirrorCount = mock.state.siteReleases.length;
+
+    // 10b. A newer pre-release does not beat a stable release when one exists.
+    const stableSetup = makeRelease(606, 'v1.5.0', '2026-12-20T12:00:00Z', [
+      { id: 6101, name: 'PaperAlliances-Windows-x64.zip', content: 'stable-150' },
+    ]);
+    mock.state.release = stableSetup.release;
+    mock.state.upstreamAssets = stableSetup.upstreamAssets;
+    mock.state.prereleases = [
+      { ...devSetup.release, published_at: '2026-12-25T12:00:00Z' },
+    ];
+    manifest = await sync();
+    assert.equal(manifest.version, '1.5.0');
+    assert.equal(manifest.prerelease, false);
+    assert.equal(manifest.downloads.length, 1);
+    assert.equal(mock.state.siteReleases.length, devMirrorCount + 1);
+    assert.notEqual(mock.state.latestMirrorId, devMirror.id);
+
+    // 10c. Reclassifying the already-mirrored dev build as stable updates the mirror in place.
+    mock.state.release = { ...devSetup.release, prerelease: false };
+    mock.state.upstreamAssets = devSetup.upstreamAssets;
+    mock.state.prereleases = [];
+    manifest = await sync();
+    assert.equal(manifest.version, '0.1dev');
+    assert.equal(manifest.prerelease, false);
+    assert.equal(mock.state.siteReleases.length, devMirrorCount + 1, 'no duplicate mirror for a channel flip');
+    assert.equal(devMirror.prerelease, false);
+    assert.equal(mock.state.latestMirrorId, devMirror.id);
+    assert.equal(manifest.downloads[0].url.includes(`/download/${devMirror.tag_name}/`), true);
   } finally {
     await mock.close();
     await fs.rm(tmp, { recursive: true, force: true });

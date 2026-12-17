@@ -15,6 +15,16 @@ test('classifies supported player packages by OS, architecture and format', () =
     arch: 'x64',
     format: 'ZIP',
   });
+  assert.deepEqual(classifyAsset('Paper-Alliances-Windows-x64.zip'), {
+    os: 'windows',
+    arch: 'x64',
+    format: 'ZIP',
+  });
+  assert.deepEqual(classifyAsset('Paper_Alliances-Linux-arm64.tar.gz'), {
+    os: 'linux',
+    arch: 'arm64',
+    format: 'TAR.GZ',
+  });
   assert.deepEqual(classifyAsset('PaperAlliances-windows-amd64.exe'), {
     os: 'windows',
     arch: 'x64',
@@ -120,7 +130,22 @@ test('builds a sorted, stable manifest without generated-at churn', () => {
   assert.equal(first.version, '1.2.3');
   assert.equal(first.tag, 'v1.2.3');
   assert.equal(first.publishedAt, '2026-12-16T20:00:00.000Z');
+  assert.equal(first.prerelease, false);
   assert.deepEqual(first.downloads.map((item) => item.os), ['windows', 'macos']);
+});
+
+test('manifest records a prerelease flag for dev builds', () => {
+  const manifest = createManifest(
+    {
+      tag_name: 'v0.1dev',
+      prerelease: true,
+      published_at: '2026-12-17T19:01:51Z',
+    },
+    []
+  );
+  assert.equal(manifest.version, '0.1dev');
+  assert.equal(manifest.prerelease, true);
+  assert.equal(manifest.tag, 'v0.1dev');
 });
 
 test('manifest validation rejects bad URLs, sizes, dates and OS values', () => {
@@ -148,6 +173,7 @@ test('empty manifest has all fields the page expects', () => {
     version: null,
     tag: null,
     publishedAt: null,
+    prerelease: false,
     releaseUrl: null,
     downloads: [],
   });

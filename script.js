@@ -1,7 +1,8 @@
-/* Paper Alliances — one-screen download page.
+/* Paper Alliances — campaign-board download page.
    The page reads the generated releases.json manifest, groups the latest
    release's player packages by OS, and keeps the version and release recency
-   visible. No dependencies. */
+   visible. Opening Download also eases the map layer in slightly. No
+   dependencies. */
 (function () {
   'use strict';
 
@@ -16,11 +17,13 @@
   var ARCH_LABELS = { x64: 'x64', arm64: 'arm64', x86: 'x86', universal: 'Universal' };
   var REQUEST_TIMEOUT_MS = 12000;
 
+  var scene = document.querySelector('[data-scene]');
   var menu = document.querySelector('[data-download-menu]');
   var toggle = document.querySelector('[data-download-toggle]');
   var options = document.querySelector('[data-platform-options]');
   var summary = document.querySelector('[data-release-summary]');
   var summaryText = document.querySelector('[data-release-summary-text]');
+  var summaryBadge = document.querySelector('[data-release-badge]');
   var stateBox = document.querySelector('[data-release-state]');
   var groupsBox = document.querySelector('[data-release-groups]');
 
@@ -163,6 +166,7 @@
         version: null,
         tag: null,
         publishedAt: null,
+        prerelease: false,
         releaseUrl: null,
         downloads: []
       };
@@ -210,6 +214,7 @@
       version: raw.version.trim(),
       tag: raw.tag.trim(),
       publishedAt: new Date(raw.publishedAt).toISOString(),
+      prerelease: raw.prerelease === true,
       releaseUrl: validHttpsUrl(raw.releaseUrl) ? raw.releaseUrl : null,
       downloads: downloads
     };
@@ -221,6 +226,7 @@
   function setMenu(open) {
     if (!menu || !toggle) return;
     menu.classList.toggle('is-open', open);
+    if (scene) scene.classList.toggle('is-download-open', open);
     toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
 
     if (options) {
@@ -261,14 +267,16 @@
    * ---------------------------------------------------------------- */
   function summaryCopy(manifest, now) {
     if (!manifest || manifest.status === 'empty') {
-      return { state: 'empty', text: 'No release published yet' };
+      return { state: 'empty', channel: 'neutral', text: 'No release published yet' };
     }
     var version = versionLabel(manifest.version);
     var age = recency(manifest.publishedAt, now);
+    var isDev = manifest.prerelease === true;
     return {
       state: 'ready',
-      text: 'Latest release · ' + version + (age ? ' · ' + age : ''),
-      title: 'Released ' + exactDate(manifest.publishedAt)
+      channel: isDev ? 'dev' : 'release',
+      text: (isDev ? '' : 'Latest release · ') + version + (age ? ' · ' + age : ''),
+      title: (isDev ? 'Published ' : 'Released ') + exactDate(manifest.publishedAt)
     };
   }
 
@@ -276,7 +284,9 @@
     if (!summary || !summaryText) return;
     var copy = summaryCopy(releaseState.manifest, Date.now());
     summary.dataset.state = copy.state;
+    summary.dataset.channel = copy.channel || 'release';
     summaryText.textContent = copy.text;
+    if (summaryBadge) summaryBadge.hidden = copy.channel !== 'dev';
     if (copy.title) summary.title = copy.title;
     else summary.removeAttribute('title');
   }
@@ -284,7 +294,9 @@
   function paintSummaryForPhase(phase, message) {
     if (!summary || !summaryText) return;
     summary.dataset.state = phase;
+    summary.dataset.channel = 'neutral';
     summaryText.textContent = message;
+    if (summaryBadge) summaryBadge.hidden = true;
     summary.removeAttribute('title');
   }
 
@@ -296,6 +308,7 @@
       download.filename +
       ' — Paper Alliances ' +
       versionLabel(manifest.version) +
+      (manifest.prerelease ? ' development build' : '') +
       ', ' +
       OS_META[download.os].label +
       ' ' +
@@ -632,21 +645,4 @@
     });
   }
 
-  /* ---------------------------------------------------------------- *
-   * The page is a single fixed screen. The credits panel and an
-   * overflowing download list may scroll their own contents; the page
-   * itself never scrolls.
-   * ---------------------------------------------------------------- */
-  window.addEventListener(
-    'wheel',
-    function (event) {
-      if (dialog && dialog.open && dialog.contains(event.target)) return;
-      if (options && options.contains(event.target)) {
-        var inner = options.querySelector('.platform-options__inner');
-        if (inner && inner.scrollHeight > inner.clientHeight + 1) return;
-      }
-      event.preventDefault();
-    },
-    { passive: false }
-  );
 })();

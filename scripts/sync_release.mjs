@@ -158,6 +158,7 @@ function mirrorBody(sourceRelease, version) {
     '',
     `Source release: ${sourceRelease.tag_name}${version ? ` (${version})` : ''}`,
     `Published upstream: ${sourceRelease.published_at || sourceRelease.created_at || 'unknown'}`,
+    `Channel: ${sourceRelease.prerelease ? 'pre-release (development build)' : 'stable release'}`,
     '',
     'Only files matching the website download naming convention are mirrored here.',
   ];
@@ -397,6 +398,7 @@ async function syncDraftAssets(config, mirror, downloads, tempDir, log) {
 
 async function ensureMirror(config, sourceRelease, baseTag, downloads, tempDir, log) {
   const version = normalizedVersion(sourceRelease.tag_name, sourceRelease.name);
+  const prerelease = sourceRelease.prerelease === true;
   const name = mirrorName(sourceRelease, version);
   const body = mirrorBody(sourceRelease, version);
 
@@ -410,13 +412,18 @@ async function ensureMirror(config, sourceRelease, baseTag, downloads, tempDir, 
         continue;
       }
       log(`Mirror ${tag} is already current`);
-      const updated = await githubJson(
-        config.apiBase,
-        config.siteToken,
-        'PATCH',
-        `/repos/${repoPath(config.siteRepo)}/releases/${encodeURIComponent(mirror.id)}`,
-        { body: { make_latest: 'true' } }
-      );
+      const patchBody = {};
+      if (mirror.prerelease !== prerelease) patchBody.prerelease = prerelease;
+      if (!prerelease) patchBody.make_latest = 'true';
+      const updated = Object.keys(patchBody).length
+        ? await githubJson(
+            config.apiBase,
+            config.siteToken,
+            'PATCH',
+            `/repos/${repoPath(config.siteRepo)}/releases/${encodeURIComponent(mirror.id)}`,
+            { body: patchBody }
+          )
+        : mirror;
       return { ...mirror, ...updated, assets: mirror.assets };
     }
 
@@ -433,7 +440,7 @@ async function ensureMirror(config, sourceRelease, baseTag, downloads, tempDir, 
             name,
             body,
             draft: true,
-            prerelease: false,
+            prerelease,
           },
         }
       );
@@ -443,12 +450,14 @@ async function ensureMirror(config, sourceRelease, baseTag, downloads, tempDir, 
     }
 
     const assets = await syncDraftAssets(config, mirror, downloads, tempDir, log);
+    const publishBody = { draft: false, prerelease, name, body };
+    if (!prerelease) publishBody.make_latest = 'true';
     const published = await githubJson(
       config.apiBase,
       config.siteToken,
       'PATCH',
       `/repos/${repoPath(config.siteRepo)}/releases/${encodeURIComponent(mirror.id)}`,
-      { body: { draft: false, make_latest: 'true', name, body } }
+      { body: publishBody }
     );
     // Asset download URLs change when a draft becomes published (GitHub swaps
     // the temporary `untagged-…` path for the release tag), so always re-read
@@ -487,6 +496,38 @@ function validateConfig(config) {
 }
 
 /**
+ * GitHub's /releases/latest endpoint deliberately excludes pre-releases. While
+ * a repository has no stable release at all, the site falls back to the newest
+ * published non-draft pre-release so a first dev build can still be downloaded.
+ * The page labels it as a dev build and switches back to a stable release as
+ * soon as one exists.
+ */
+async function findNewestPrerelease(config) {
+  let newest = null;
+  let newestTime = -Infinity;
+  for (let page = 1; page <= 10; page += 1) {
+    const batch = await githubJson(
+      config.apiBase,
+      config.upstreamToken,
+      'GET',
+      `/repos/${repoPath(config.upstreamRepo)}/releases?per_page=100&page=${page}`
+    );
+    if (!Array.isArray(batch)) throw new Error('GitHub returned a non-array release list');
+    for (const release of batch) {
+      if (!release || release.draft === true || release.prerelease !== true) continue;
+      const published = Date.parse(release.published_at || release.created_at || '');
+      if (!Number.isFinite(published)) continue;
+      if (published > newestTime) {
+        newest = release;
+        newestTime = published;
+      }
+    }
+    if (batch.length < 100) break;
+  }
+  return newest;
+}
+
+/**
  * Exported for integration tests. Throws on any transient/permission failure so
  * the workflow never replaces a good manifest with an error or an empty one.
  */
@@ -504,7 +545,7 @@ export async function syncLatestRelease(config, options = {}) {
     log('Note: upstream repository is public; the mirror workflow still works the same way.');
   }
 
-  const latest = await githubJson(
+  let latest = await githubJson(
     config.apiBase,
     config.upstreamToken,
     'GET',
@@ -512,10 +553,19 @@ export async function syncLatestRelease(config, options = {}) {
     { allow404: true }
   );
 
-  if (!latest || latest.draft || latest.prerelease) {
+  // Defensive: the endpoint is documented to return only published stable
+  // releases, but never mirror a draft or a surprise pre-release from it.
+  if (latest && (latest.draft || latest.prerelease)) latest = null;
+
+  if (!latest) {
+    latest = await findNewestPrerelease(config);
+    if (latest) log(`No stable release exists yet; using the newest published pre-release ${latest.tag_name} (labelled as a dev build).`);
+  }
+
+  if (!latest) {
     const manifest = emptyManifest();
     await writeManifest(config.manifestPath, manifest);
-    log('No published stable release found upstream; wrote the empty manifest.');
+    log('No published release found upstream; wrote the empty manifest.');
     return manifest;
   }
 
@@ -564,12 +614,16 @@ export async function syncLatestRelease(config, options = {}) {
       name: latest.name,
       published_at: latest.published_at,
       created_at: latest.created_at,
+      prerelease: latest.prerelease === true,
       html_url: mirror.html_url,
     },
     sortDownloads(downloads)
   );
   await writeManifest(config.manifestPath, manifest);
-  log(`Wrote manifest for ${latest.tag_name}: ${manifest.downloads.length} download(s), published ${manifest.publishedAt}.`);
+  log(
+    `Wrote manifest for ${latest.tag_name} (${latest.prerelease ? 'dev build' : 'stable'}): ` +
+      `${manifest.downloads.length} download(s), published ${manifest.publishedAt}.`
+  );
   return manifest;
 }
 

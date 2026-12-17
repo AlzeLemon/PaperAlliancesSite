@@ -2,12 +2,13 @@
 
 The website never reads the private `AlzeLemon/DiplomacyGame` repository from the
 browser. A GitHub Actions workflow in **this** repository reads the latest game
-release using a secret token, copies the recognized player packages into a
-GitHub Release here, and commits a small `releases.json` manifest. The page then
-reads that manifest and links to the mirrored files.
+release using a secret token (falling back to the newest published pre-release
+only while no stable release exists), copies the recognized player packages into
+a GitHub Release here, and commits a small `releases.json` manifest. The page
+then reads that manifest and links to the mirrored files.
 
 ```
-DiplomacyGame release (private)
+DiplomacyGame release (private) · latest stable, or newest pre-release if no stable exists
         │  GAME_REPO_TOKEN, read-only, server side
         ▼
 PaperAlliancesSite · Sync latest game release
@@ -97,8 +98,8 @@ Do all of this in **`AlzeLemon/DiplomacyGame` → Releases**. Do not upload buil
 files as git blobs or to `PaperAlliancesSite`'s Releases yourself; the action
 manages the mirror.
 
-1. **Package the player builds.** Existing Windows package:
-   `PaperAlliances-Windows-x64.zip`. Upload every OS for the version to the
+1. **Package the player builds.** Examples: `PaperAlliances-Windows-x64.zip` or
+   `Paper-Alliances-Windows-x64.zip`. Upload every OS for the version to the
    **same** release.
 2. Open **Releases → Draft a new release**.
 3. Create a new tag such as `v1.0.0`. Use a new tag for every version; a tag
@@ -108,8 +109,12 @@ manages the mirror.
    verbatim.
 4. Give the release a title (for example `Paper Alliances 1.0.0`).
 5. **Upload the packages before publishing.** Use the naming convention below.
-6. Leave **Set as a pre-release** unchecked and check **Set as the latest
-   release** where the form offers it.
+6. Leave **Set as a pre-release** unchecked for a stable release (and check
+   **Set as the latest release** where the form offers it). A development build
+   may be marked as a pre-release; it is used while the repository has **no
+   stable release at all**, and the page labels it **DEV BUILD**. Once any
+   stable release exists, the newest stable release takes over and pre-releases
+   are no longer shown.
 7. Click **Publish release**. With the optional notifier, the site sync starts
    within seconds. Otherwise open `PaperAlliancesSite` → **Actions → Sync latest
    game release → Run workflow** on `main`, or wait for the six-hourly check.
@@ -118,12 +123,14 @@ manages the mirror.
 
 ```text
 PaperAlliances-<OS>-<architecture>.<extension>
+Paper-Alliances-<OS>-<architecture>.<extension>
 ```
 
 Canonical examples:
 
 ```text
 PaperAlliances-Windows-x64.zip
+Paper-Alliances-Windows-x64.zip
 PaperAlliances-Windows-arm64.zip
 PaperAlliances-Linux-x64.tar.gz
 PaperAlliances-Linux-arm64.tar.gz
@@ -138,8 +145,9 @@ PaperAlliances-macOS-arm64.zip
   universal.
 - **Extensions:** `.zip`, `.tar.gz`, `.tgz`, `.tar.xz`, `.txz`, `.dmg`, `.pkg`,
   `.exe`, `.msi`, `.AppImage`, `.deb`, `.rpm`. Case is ignored.
-- Separators are hyphens (`_` also works); the name must match the full pattern
-  from `PaperAlliances` through the extension.
+- The product prefix may be `PaperAlliances` or `Paper-Alliances` (or
+  `Paper_Alliances`). Separators are hyphens; the name must match the full
+  pattern through the extension.
 - The version belongs in the **release tag**, not the file name. Files with an
   extra suffix such as `-v1.0.0`, `-portable`, `-setup` or `-server` do not
   match and are not offered.
@@ -156,6 +164,9 @@ files it had to ignore; if a build is missing, check that log first.
 ### What the page shows
 
 - The **version** comes from the release tag.
+- **Stable releases** show a `Latest release · v1.2.3 · 2 hours ago` line.
+  **Pre-release fallback builds** show `v0.1dev · 45 minutes ago` plus an amber
+  **DEV BUILD** badge, so a development build is never presented as stable.
 - **Recency** comes from the upstream release's `published_at` timestamp and is
   recalculated in the visitor's browser every minute. Hovering the release line
   under Download shows the exact local release date and time.
@@ -178,12 +189,12 @@ files it had to ignore; if a build is missing, check that log first.
 | Situation | What happens |
 | --- | --- |
 | Draft release | Ignored. Only published releases are candidates. |
-| Pre-release checkbox checked | Ignored as latest while it remains a pre-release. |
+| Pre-release checkbox checked | Ignored while any stable release exists. If no stable release exists, the newest published pre-release is used and the page marks it **DEV BUILD**. |
 | Several OS uploads in one release | All recognized packages appear, grouped by OS, with the same version/date. |
-| Separate releases for Windows, Linux and macOS | Only the latest stable release is mirrored; upload all OS packages to that one release. |
+| Separate releases for Windows, Linux and macOS | Only the selected release (latest stable, or newest pre-release while no stable exists) is mirrored; upload all OS packages to that one release. |
 | You add/replace an asset after publishing | The next sync detects the new asset fingerprint, creates a fresh mirror release, and updates `releases.json`. Run the sync manually (or wait for the schedule); asset uploads do not send the optional release event. |
 | You edit only notes/title, or re-run with no changes | No duplicate mirror, no new uploads, no manifest churn. |
-| No published stable release, or the latest was deleted/unpublished | GitHub's latest falls back or disappears; the next sync writes the empty or previous-release manifest. Existing mirror releases are kept so old download URLs do not break. |
+| No published stable release, or the latest was deleted/unpublished | The next sync uses the newest published pre-release if one exists (labelled **DEV BUILD**); otherwise it writes the empty manifest. Existing mirror releases are kept so old download URLs do not break. |
 | One OS is missing in the latest release | Its group is absent and a line names it under **No build in this release**. No hard-coded "Not available yet" claims survive. |
 | Renamed/mistyped asset | It is not shown. Correct the filename by replacing the asset in the release, then run the sync. |
 | Release has no matching assets | The site shows "No player downloads in this release" with the version/date, rather than showing old builds. |
@@ -201,7 +212,8 @@ files it had to ignore; if a build is missing, check that log first.
 - To return to an earlier stable build, publish a new stable release containing
   the earlier assets (new tag/version), or use GitHub's release controls to make
   the intended stable release the latest. The site follows GitHub's latest
-  stable release, not semver ordering.
+  stable release, not semver ordering. Pre-releases are only a fallback while
+  no stable release exists.
 - Do not delete the site's `game-r…` mirror releases unless you also accept
   breaking previously shared download links. They are kept deliberately.
 

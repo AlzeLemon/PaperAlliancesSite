@@ -1,9 +1,10 @@
 # Paper Alliances — Europe, 1901
 
-A single-screen title scene for **Paper Alliances**, built from the game's own
-board, typefaces and wax-red menu language. The page now has a **latest-release
-download menu**: one card notes the current version and how recently it was
-released, and the packages are grouped and sorted by OS.
+A campaign-board landing page for **Paper Alliances**, built from the game's
+own 16K terrain cartography, campaign header, letterpaper message panels and
+wax-red menu language. The map fills the screen and eases in slightly when
+**Download** opens. A release line keeps the version and recency visible, and
+packages are grouped and sorted by OS.
 
 ## Quick preview
 
@@ -34,7 +35,7 @@ The QA script uses local fixtures and writes screenshots plus `report.json` to
 call its Releases API directly without exposing a token. Instead:
 
 ```
-AlzeLemon/DiplomacyGame · latest stable GitHub Release
+AlzeLemon/DiplomacyGame · latest stable Release, or newest pre-release if no stable exists
         │  read-only GAME_REPO_TOKEN (server side only)
         ▼
 PaperAlliancesSite · .github/workflows/sync-release.yml
@@ -72,13 +73,19 @@ Full setup, asset naming rules and edge-case behavior:
 1. In **`AlzeLemon/DiplomacyGame` → Releases**, draft a release with a new tag
    such as `v1.2.3`.
 2. Attach all OS packages to that **one** release, named like
-   `PaperAlliances-Windows-x64.zip`, `PaperAlliances-Linux-x64.tar.gz` or
-   `PaperAlliances-macOS-universal.dmg`. Unsupported suffixes, server packages
-   and checksum files are ignored.
+   `PaperAlliances-Windows-x64.zip` / `Paper-Alliances-Windows-x64.zip`,
+   `PaperAlliances-Linux-x64.tar.gz` or `PaperAlliances-macOS-universal.dmg`.
+   Unsupported suffixes, server packages and checksum files are ignored.
 3. Publish it as a stable release (not a draft, pre-release unchecked).
 4. Let the optional release-event workflow start the sync, run
    **Actions → Sync latest game release** in `PaperAlliancesSite`, or wait for
    the scheduled check.
+
+**Dev builds:** a pre-release is used only while the game repository has no
+stable release at all. The page marks it **DEV BUILD**, shows its version and
+recency without calling it the latest release, and automatically switches to a
+stable release as soon as one is published. For example, `v0.1dev` with
+`Paper-Alliances-Windows-x64.zip` is accepted by this fallback.
 
 One-time secrets and repository visibility are covered in
 [RELEASES.md](RELEASES.md). In short: add a read-only fine-grained
@@ -95,6 +102,10 @@ public if anonymous visitors should be able to download.
   `Latest release · v1.2.3 · 2 hours ago` (or `just now`, days, months, years).
   It refreshes every minute while the page is open. Hovering it shows the
   exact local date and time.
+- A pre-release fallback is labelled with an amber dot and **DEV BUILD** badge
+  (`v0.1dev · 2 hours ago`), and its download links say “development build” in
+  their accessible name/tooltip. It is never presented as the latest stable
+  release; a stable release always wins once one exists.
 - Opening **Download** shows packages grouped under **Windows**, **Linux** and
   **macOS** headings, with architecture, format and file size on each button.
   OS order is Windows → Linux → macOS; a detected desktop visitor sees their
@@ -108,8 +119,10 @@ public if anonymous visitors should be able to download.
   **manifest request failed** are separate, styled states with a **Try again**
   button where it helps. There are no dead download buttons or stale fallback
   links.
-- A long list scrolls inside its own capped region, while the page itself stays
-  fixed. Wheel input is let through only when that list actually overflows.
+- On desktop the long list scrolls inside its own capped region while the HUD
+  and page stay still. On narrow screens the page stacks and scrolls normally;
+  the fixed phase bar stays in place and the footer controls follow the content
+  instead of covering the download list.
 - `releases.json` is validated before rendering: schema version, HTTPS-only
   links, known OS values, valid date/size/filenames. Anything invalid produces
   the error state rather than a broken link. All release text is inserted with
@@ -123,28 +136,54 @@ public if anonymous visitors should be able to download.
 - Without JavaScript, the download list is hidden behind a short `<noscript>`
   explanation and a link to the releases page.
 
-### Title scene
+### Campaign-board scene
 
-- **Background:** the actual 1901 board from the game, cropped cleanly from
-  `Build/AtlasReview/Overview.png` and gently graded to the site's candle-lit
-  palette (`assets/img/map-1901.webp`, 1920 × 1080).
-- **Foggy borders:** a purpose-built RGBA overlay
-  (`assets/img/mist-border.webp`) with transparent centre and dark petrol
-  vignette/smoke/steam at the edges. The board is `cover`-cropped; the mist
-  stretches to the viewport edges.
-- **Centre light:** one radial veil behind the title and menu for legibility.
-- **Title:** "PAPER ALLIANCES" on one line in Cinzel Bold, cream on dark.
-- **Menu:** the game's wax-red Download bar, dark petrol platform rows, brass
-  icons and near-square corners.
-- **Type:** only the game's bundled Cinzel Bold, Barlow Regular and Barlow Semi
-  Condensed SemiBold (SIL OFL).
-- **Credits:** a small top-right trigger opens a modal with updated copy; the
-  old hard-coded "Windows only / does not exist yet" build claim has been
-  removed because releases now drive the available platforms.
+- **High-resolution map:** built from the game's own 16,384 × 8,192
+  `TerrainColor.jpg` cartography, cropped safely inside the valid region and
+  graded toward the site's candle-lit palette. The desktop source is
+  `assets/img/map-1901.webp` at **3840 × 2160** (1.25 MB); narrow screens get
+  `map-1901-1920.webp` at 1920 × 1080 (273 KB) through `srcset`. A tiny
+  480 × 270 `map-1901-blur.webp` paints behind the picture so the first frame
+  has the right composition while the full map decodes. Regenerate all three
+  with `python scripts/build_map.py`.
+- **Zoom on Download:** `.scene.is-download-open` eases only the map picture
+  from scale 1.012 to 1.066 over 1.15 s (origin `56% 48%`). The title, message
+  board, top bar, footer controls and download list do not move. Closing via
+  Download, Escape or an outside click eases the map back. Reduced-motion mode
+  makes the state change instant and keeps the final framing.
+- **Campaign top bar:** a fixed navy strip with the game's brass hairline,
+  wine-red under-edge and a centred dark plaque. It is deliberately decluttered
+  to one piece of text — **Spring 1901** — flanked by rules and tiny brass
+  diamonds. There are no radio controls, flags, supply counts or player stats.
+- **Hero:** the two-line Cinzel wordmark, `EUROPE / 1901` eyebrow, tagline and
+  Download menu sit over a left-to-right dark gradient. Desktop aligns left
+  like the main game's home/cabinet side; narrow screens centre the same stack.
+- **Message board:** a right-hand aside with the game's dark navy header and
+  letterpaper body. It uses the game's reading face, Crimson Text, for a small
+  campaign summary and a three-cell **7 Powers / 18 Centres / 2–7 Players**
+  strip. It is not interactive and never pretends to be a live inbox.
+- **itch.io plaque:** the main game's wax-red bottom-right campaign plaque
+  rebuilt as an external link, using the official itch.io controller mark and
+  wordmark (local SVGs in `assets/img/itchio-*.svg`). It currently points to
+  `https://alzelemon.itch.io/`; replace the `href` in `index.html` with the
+  dedicated Paper Alliances page when that page exists.
+- **Footer controls:** a small **Credits** button takes the game's bottom-left
+  control slot on desktop; the itch plaque takes the bottom-right slot. On
+  stacked layouts they become a two-item footer row after the message board.
+- **Type:** the game's bundled Cinzel Bold, Barlow Regular, Barlow Semi
+  Condensed SemiBold and Crimson Text Regular (all SIL OFL; licence files in
+  `assets/fonts/`).
+- **Credits:** the dialog now credits terrain cartography, the campaign
+  interface, the itch.io logo, the adjudicator, typefaces and dynamic builds.
+  The old hard-coded "Windows only / does not exist yet" claim is gone.
 
-The eyebrow, one-line title, Download control, release line and open list form
-one centred stack, horizontally and vertically, at every tested viewport. The
-page itself never scrolls.
+On desktop (tested 1440 × 900, 1920 × 1080 and 1024 × 768) the hero stays on
+the left, the message board on the right, and the full HUD, top bar, footer
+controls and open download list fit one viewport. At widths up to 980 px the
+messages stack under the hero, the footer follows the content, and only then
+may the page scroll vertically. Closed layouts fit 390 × 844 exactly; 360 × 640,
+320 × 568 and 844 × 390 scroll when needed. No tested viewport has horizontal
+overflow, clipped titles, overlapping HUD items or a covered Download button.
 
 ---
 
@@ -152,19 +191,21 @@ page itself never scrolls.
 
 | Path | Purpose |
 | --- | --- |
-| `index.html` | Title scene, Download control, release summary, state containers, `<noscript>` fallback, credits dialog, icon sprite and metadata. |
-| `styles.css` | Board/mist scene, responsive type, Download reveal, release summary, OS groups, loading/error/empty states, dialog and scroll containment. |
-| `script.js` | Reads and validates `releases.json`; formats version/recency/size; detects visitor OS; renders grouped downloads; loading/retry/error handling; menu, keyboard, credits and page scroll lock. |
+| `index.html` | Campaign-board scene: responsive 4K map, phase top bar, hero, Download menu, message board, itch.io plaque, credits trigger, dialog, icon sprite and metadata. |
+| `styles.css` | Map layer and zoom, dark room lighting, fixed phase bar, letterpaper message board, wax-red plaques, responsive stacked layout, Download reveal, release states and dialog. |
+| `script.js` | Reads and validates `releases.json`; formats version/recency/size; detects visitor OS; renders grouped downloads; toggles the map-zoom class with the menu; loading/retry/error handling; keyboard, credits and menu state. |
 | `releases.json` | Generated manifest read by the page. Committed as `status: "empty"` until the first sync. |
-| `.github/workflows/sync-release.yml` | Scheduled/manual/dispatch workflow: mirror latest stable game release, update manifest. |
+| `.github/workflows/sync-release.yml` | Scheduled/manual/dispatch workflow: mirror latest stable game release (or newest pre-release while no stable exists), update manifest. |
 | `scripts/sync_release.mjs` | Sync implementation: GitHub API calls, package filtering, streaming download/upload, idempotent mirroring, atomic manifest write. |
 | `scripts/release-utils.mjs` | Pure naming classifier, OS sorting, version normalization and manifest builders shared by the sync and page tests. |
 | `scripts/release-utils.test.mjs` | Unit tests for naming aliases, ignored assets, sort order, version/date/URL validation. |
 | `scripts/sync_release.test.mjs` | Integration test with a mock GitHub API: first sync, idempotent re-run, asset additions/replacements, new versions, upload failure/resume, empty/unpublished edge cases. |
-| `scripts/cdp_check.mjs` | Dependency-free headless Chrome QA using a local fixture server: visual, layout, accessibility, OS detection, loading/retry/error, overflow, wheel-lock and reduced-motion checks. |
-| `scripts/prepare_assets.py`, `scripts/package_windows.py` | Legacy source-project helpers retained for asset/package preparation; not required to serve the site. |
-| `assets/img/map-1901.webp`, `assets/img/mist-border.webp` | Scene backgrounds. |
-| `assets/fonts/` | Cinzel Bold, Barlow Regular, Barlow Semi Condensed SemiBold + SIL OFL texts. |
+| `scripts/cdp_check.mjs` | Dependency-free headless Chrome QA using a local fixture server: visual composition, map decode/zoom, top bar, message board, itch link, OS detection, loading/retry/error, scroll behavior and reduced motion. |
+| `scripts/build_map.py` | Rebuilds the responsive graded map assets from the game's 16K `TerrainColor.jpg`. |
+| `scripts/prepare_assets.py`, `scripts/package_windows.py` | Legacy source-project helpers retained for icon/social-card/package preparation; not required to serve the site. The new map pipeline is `build_map.py`. |
+| `assets/img/map-1901.webp`, `assets/img/map-1901-1920.webp`, `assets/img/map-1901-blur.webp` | 3840 × 2160 desktop map, 1920 × 1080 narrow-screen fallback and tiny first-paint placeholder. |
+| `assets/img/itchio-icon.svg`, `assets/img/itchio-wordmark.svg` | Official itch.io controller mark and wordmark, locally hosted and recoloured cream. |
+| `assets/fonts/` | Cinzel Bold, Barlow Regular, Barlow Semi Condensed SemiBold, Crimson Text Regular + SIL OFL texts. |
 | `og-image.jpg` | 1200 × 630 share card. |
 | `favicon-32.png`, `apple-touch-icon.png`, `assets/img/icon-64.png` | Envelope-seal site icons. |
 | `RELEASES.md` | Publishing, one-time setup, naming contract and troubleshooting. |
@@ -191,6 +232,16 @@ The browser check starts its own temporary server on a random local port, swaps
 - No external browser requests, page errors, console errors or unexpected bad
   responses. The intentional HTTP 500 during the retry test is logged separately.
 - No idle animations; reduced-motion mode has zero running animations.
+- **Map:** desktop loads the 3840 × 2160 WebP (not the fallback); the picture
+  decodes before screenshots. Opening Download only changes the map picture
+  scale: `1.012 → ~1.036 mid-transition → 1.066`, then back to `1.012` on
+  Escape. The message board's bounding box is unchanged by the zoom, and reduced
+  motion snaps the framing without any running animation.
+- **Main-game HUD language:** the top bar's only text is `Spring 1901`; the
+  letterpaper aside holds the summary and `7 / 18 / 2–7` stats; the official
+  itch.io icon + wordmark both load; its link is
+  `https://alzelemon.itch.io/` with `target="_blank"` and
+  `rel="noopener noreferrer"`; the credits button owns the bottom-left slot.
 - Menu closed: zero height, `inert`, `aria-hidden`, links cannot take focus.
   Enter opens; Tab lands on a real download button; Escape closes and returns
   focus to Download; outside click closes.
@@ -199,12 +250,20 @@ The browser check starts its own temporary server on a random local port, swaps
   and recency.
 - OS groups appear in the expected order, with the visitor OS first and badged;
   Linux-visitor and Android-visitor cases are both tested.
+- Pre-release UI fixture: `v0.1dev` with `Paper-Alliances-Windows-x64.zip` shows
+  the amber **DEV BUILD** badge, omits the “Latest release” wording, labels the
+  download link/tooltip as a development build, and keeps the map/summary HUD.
 - Missing-OS notice, no-downloads release, no-release manifest, invalid schema,
-  slow loading, HTTP 500 + Try again recovery, internal list scrolling while
-  `window.scrollY` stays 0, credits modal and updated build copy.
-- Layouts at 1440 × 900, 1920 × 1080, 390 × 844, 360 × 640, 320 × 568 and
-  844 × 390: one-line centred title, centred rail both axes, everything inside
-  the viewport, document scroll height/width equal to the viewport.
+  slow loading, HTTP 500 + Try again recovery, credits modal and updated build
+  copy.
+- Many-asset manifest: six packages overflow the inner list and the wheel
+  scrolls that list while `window.scrollY` stays 0.
+- Layouts at 1440 × 900, 1920 × 1080, 1024 × 768, 390 × 844, 360 × 640,
+  320 × 568 and 844 × 390. Desktop checks the hero-left / message-board-right
+  composition and one-screen fit; stacked layouts check centred hero and board,
+  footer ordering, fixed top bar, no horizontal overflow, and scroll-to-bottom
+  reachability of the Credits and itch controls. 390 × 844 closed fits exactly;
+  smaller and short-window layouts are allowed to scroll vertically.
 
 Screenshots and `report.json` are written to `../website-preview/` (outside the
 git worktree). If no Chrome/Edge exists at the default Windows path, pass

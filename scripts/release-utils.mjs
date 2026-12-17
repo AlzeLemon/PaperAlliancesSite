@@ -33,7 +33,7 @@ export const FORMAT_LABELS = Object.freeze({
 
 const ARCH_ORDER = Object.freeze({ x64: 0, arm64: 1, x86: 2, universal: 3 });
 const ASSET_PATTERN =
-  /^PaperAlliances[-_](windows|win|linux|macos|mac|osx)[-_](x64|amd64|x86_64|arm64|aarch64|x86|i386|i686|universal|all)\.(zip|tar\.gz|tgz|tar\.xz|txz|dmg|pkg|exe|msi|appimage|deb|rpm)$/i;
+  /^Paper[-_]?Alliances[-_](windows|win|linux|macos|mac|osx)[-_](x64|amd64|x86_64|arm64|aarch64|x86|i386|i686|universal|all)\.(zip|tar\.gz|tgz|tar\.xz|txz|dmg|pkg|exe|msi|appimage|deb|rpm)$/i;
 
 const OS_ALIASES = Object.freeze({
   windows: 'windows',
@@ -69,6 +69,7 @@ export function isAuxiliaryAsset(name) {
 /**
  * Recognize only player packages following the documented naming convention:
  *   PaperAlliances-<OS>-<architecture>.<extension>
+ *   Paper-Alliances-<OS>-<architecture>.<extension>
  * Returns null for checksums, server builds, source bundles and unknown names.
  */
 export function classifyAsset(name) {
@@ -117,6 +118,7 @@ export function emptyManifest() {
     version: null,
     tag: null,
     publishedAt: null,
+    prerelease: false,
     releaseUrl: null,
     downloads: [],
   };
@@ -164,6 +166,7 @@ export function createManifest(release, downloads) {
     version: normalizedVersion(release.tag_name, release.name),
     tag: release.tag_name,
     publishedAt: isoDate(release.published_at || release.created_at),
+    prerelease: release.prerelease === true,
     releaseUrl:
       typeof release.html_url === 'string' && /^https:\/\//i.test(release.html_url)
         ? release.html_url

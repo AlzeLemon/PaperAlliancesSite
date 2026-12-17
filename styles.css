@@ -1,11 +1,11 @@
 /* ==========================================================================
-   Paper Alliances — Europe, 1901
-   A single-screen title scene in the game's own visual language.
-   Background: the game's Europa 1901 board + a pre-rendered mist border.
-   Type: Cinzel, Barlow Semi Condensed, Barlow (the game's bundled fonts).
-   Runtime cost is deliberately tiny: two static WebP images, three fonts,
-   one page of CSS/JS, one same-origin release manifest and no third-party
-   scripts, trackers or animation loops.
+   Paper Alliances — campaign-board landing page
+   A single scene built from the game's own Europa 1901 terrain cartography,
+   campaign header, letterpaper message board and wax-red menu plaques.
+
+   Runtime cost stays deliberately small: one high-resolution responsive map,
+   local fonts, one page of CSS/JS and one same-origin release manifest. The map
+   is the only layer that moves, and only while the Download menu is open.
    ========================================================================== */
 
 @font-face {
@@ -29,22 +29,37 @@
   font-style: normal;
   font-display: swap;
 }
+@font-face {
+  font-family: "Crimson Text";
+  src: url("assets/fonts/CrimsonText-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
 
 :root {
   --ink: #07161b;
   --ink-deep: #041014;
+  --navy: #0c1b23;
+  --navy-light: #122a34;
   --cream: #f5ecd9;
   --cream-soft: #e7dcc4;
+  --paper: #eadbc0;
+  --paper-ink: #252c2a;
   --gold: #d7ad6e;
+  --brass: #e7bd7c;
   --gold-bright: #f0d197;
   --red-bright: #c24a3e;
+  --wine: #6f1c1d;
   --line: rgba(234, 214, 177, 0.22);
   --line-strong: rgba(234, 214, 177, 0.42);
   --focus: #f2d59e;
   --font-display: "Cinzel", Georgia, "Times New Roman", serif;
   --font-ui: "Barlow Semi Condensed", "Barlow", "Segoe UI", Arial, sans-serif;
   --font-body: "Barlow", "Segoe UI", Arial, sans-serif;
-  --gutter: clamp(22px, 4.6vw, 68px);
+  --font-reading: "Crimson Text", Georgia, "Times New Roman", serif;
+  --gutter: clamp(20px, 4.5vw, 72px);
+  --topbar-h: 68px;
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -54,22 +69,20 @@
   box-sizing: border-box;
 }
 
-html,
-body {
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  overflow: hidden;
-  overscroll-behavior: none;
-  background: var(--ink-deep);
-}
-
 html {
+  min-height: 100%;
+  background: var(--ink-deep);
   -webkit-text-size-adjust: 100%;
 }
 
 body {
   position: relative;
+  min-width: 280px;
+  min-height: 100vh;
+  min-height: 100dvh;
+  margin: 0;
+  overflow-x: hidden;
+  background: var(--ink-deep);
   color: var(--cream-soft);
   font-family: var(--font-body);
   -webkit-font-smoothing: antialiased;
@@ -143,138 +156,266 @@ p {
 }
 
 /* -------------------------------------------------------------------------- *
- * Scene: the game's 1901 board, a pre-rendered misty border, a soft centre veil
+ * Scene: high-resolution terrain map + dark room light
  * -------------------------------------------------------------------------- */
-.screen {
+.scene {
   position: relative;
   isolation: isolate;
-  width: 100%;
-  height: 100vh;
-  height: 100dvh;
-  overflow: hidden;
-  background: #061318 url("assets/img/map-1901.webp") center center / cover no-repeat;
+  min-height: 100vh;
+  min-height: 100dvh;
+  overflow-x: hidden;
+  overflow-x: clip;
+  background: #041217;
 }
 
-/* The mist image is transparent over the centre of the board and opaque at the
-   edges, so it hugs any viewport shape while leaving the map clear. */
-.screen::before {
-  content: "";
-  position: absolute;
-  inset: 0;
+.scene__map {
+  position: fixed;
+  inset: -4%;
   z-index: 0;
+  overflow: hidden;
+  background: #061b27 url("assets/img/map-1901-blur.webp") center center / cover no-repeat;
   pointer-events: none;
-  background: url("assets/img/mist-border.webp") center center / 100% 100% no-repeat;
 }
 
-/* A quiet pool of darkness behind the wordmark and menu for legibility. */
-.screen::after {
-  content: "";
-  position: absolute;
+.scene__map-picture {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform: scale(1.012);
+  transform-origin: 56% 48%;
+  transition: transform 1.15s var(--ease);
+}
+
+/* The requested "zoom in a little" is applied only to the map layer. */
+.scene.is-download-open .scene__map-picture {
+  transform: scale(1.066);
+}
+
+.scene__map-image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center center;
+  user-select: none;
+}
+
+.scene__shade {
+  position: fixed;
   inset: 0;
   z-index: 1;
   pointer-events: none;
-  background: radial-gradient(
-      ellipse 72% 52% at 50% 47%,
-      rgba(4, 14, 18, 0.44) 0%,
-      rgba(4, 14, 18, 0.36) 34%,
-      rgba(4, 14, 18, 0.14) 64%,
-      rgba(4, 14, 18, 0) 84%
+  background:
+    linear-gradient(
+      90deg,
+      rgba(3, 12, 17, 0.96) 0%,
+      rgba(3, 12, 17, 0.89) 17%,
+      rgba(3, 12, 17, 0.63) 34%,
+      rgba(3, 12, 17, 0.16) 53%,
+      rgba(3, 12, 17, 0) 66%
     ),
     linear-gradient(
       180deg,
-      rgba(4, 14, 18, 0.28) 0%,
-      rgba(4, 14, 18, 0) 20%,
-      rgba(4, 14, 18, 0) 72%,
-      rgba(4, 14, 18, 0.38) 100%
-    );
-}
-
-.screen__content {
-  position: relative;
-  z-index: 2;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  max-width: 1500px;
-  height: 100%;
-  margin: 0 auto;
-  padding: clamp(22px, 5vh, 46px) var(--gutter);
-}
-
-.rail {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  width: 100%;
-  padding-block: 8px;
-  text-align: center;
+      rgba(3, 11, 15, 0.44) 0%,
+      rgba(3, 11, 15, 0) 20%,
+      rgba(3, 11, 15, 0) 70%,
+      rgba(3, 10, 14, 0.6) 100%
+    ),
+    radial-gradient(ellipse at 55% 48%, rgba(2, 9, 13, 0) 38%, rgba(2, 9, 13, 0.48) 100%);
 }
 
 /* -------------------------------------------------------------------------- *
- * Eyebrow
+ * Top bar: the game's campaign header, pared back to the phase plaque
  * -------------------------------------------------------------------------- */
-.eyebrow {
+.phase-bar {
+  position: fixed;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 50;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 12px;
-  color: var(--gold);
+  gap: clamp(10px, 2vw, 22px);
+  height: var(--topbar-h);
+  padding: 0 var(--gutter);
+  background:
+    linear-gradient(180deg, rgba(16, 40, 50, 0.98) 0%, rgba(9, 25, 33, 0.99) 56%, rgba(6, 19, 26, 0.99) 100%);
+  border-bottom: 1px solid rgba(231, 189, 124, 0.44);
+  box-shadow: 0 2px 0 rgba(90, 27, 25, 0.76), 0 10px 28px rgba(0, 0, 0, 0.34);
+}
+
+.phase-bar::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    0deg,
+    rgba(255, 255, 255, 0.016) 0,
+    rgba(255, 255, 255, 0.016) 1px,
+    transparent 1px,
+    transparent 3px
+  );
+  opacity: 0.7;
+}
+
+.phase-bar__rule {
+  position: relative;
+  flex: 1 1 70px;
+  max-width: clamp(70px, 22vw, 320px);
+  height: 1px;
+  background: linear-gradient(90deg, rgba(231, 189, 124, 0), rgba(231, 189, 124, 0.58));
+}
+
+.phase-bar__rule:last-child {
+  background: linear-gradient(90deg, rgba(231, 189, 124, 0.58), rgba(231, 189, 124, 0));
+}
+
+.phase-bar__rule::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: -1px;
+  width: 4px;
+  height: 4px;
+  background: var(--brass);
+  transform: translateY(-50%) rotate(45deg);
+  opacity: 0.7;
+}
+
+.phase-bar__rule:last-child::after {
+  right: auto;
+  left: -1px;
+}
+
+.phase-plaque {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(10px, 1.3vw, 18px);
+  min-width: clamp(212px, 22vw, 294px);
+  height: 46px;
+  padding: 0 20px;
+  border: 1px solid rgba(231, 189, 124, 0.64);
+  border-radius: 2px;
+  background: linear-gradient(180deg, #182d37 0%, #10232c 52%, #0a1b23 100%);
+  color: #ffefd3;
+  box-shadow: inset 0 0 0 1px rgba(2, 11, 15, 0.52), inset 0 1px 0 rgba(255, 240, 209, 0.08),
+    0 3px 9px rgba(0, 0, 0, 0.38);
+}
+
+.phase-plaque__text {
+  font-family: var(--font-display);
+  font-size: clamp(17px, 1.55vw, 22px);
+  font-weight: 700;
+  letter-spacing: 0.075em;
+  line-height: 1;
+  text-align: center;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.55);
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.phase-plaque__diamond {
+  flex-shrink: 0;
+  width: 4px;
+  height: 4px;
+  background: var(--brass);
+  transform: rotate(45deg);
+  opacity: 0.68;
+}
+
+/* -------------------------------------------------------------------------- *
+ * Stage: hero + letterpaper message board
+ * -------------------------------------------------------------------------- */
+.stage {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: minmax(0, 510px) minmax(0, 1fr);
+  column-gap: clamp(24px, 4.5vw, 84px);
+  align-items: start;
+  width: 100%;
+  max-width: 1800px;
+  min-height: 100vh;
+  min-height: 100dvh;
+  margin: 0 auto;
+  padding: calc(var(--topbar-h) + clamp(24px, 4.5vh, 48px)) var(--gutter) clamp(92px, 11vh, 124px);
+}
+
+.hero {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  max-width: 510px;
+  padding-top: clamp(0px, 2.4vh, 26px);
+  text-align: left;
+}
+
+.eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--brass);
   font-family: var(--font-ui);
   font-size: 12px;
   font-weight: 600;
-  letter-spacing: 0.2em;
+  letter-spacing: 0.21em;
   line-height: 1.4;
+  text-shadow: 0 1px 12px rgba(0, 0, 0, 0.74);
   text-transform: uppercase;
-  text-shadow: 0 1px 12px rgba(0, 0, 0, 0.7);
-}
-
-.eyebrow::before,
-.eyebrow::after {
-  content: "";
-  flex-shrink: 0;
-  width: clamp(34px, 5vw, 72px);
-  height: 1px;
 }
 
 .eyebrow::before {
-  background: linear-gradient(90deg, rgba(215, 173, 110, 0), rgba(215, 173, 110, 0.82));
-}
-
-.eyebrow::after {
-  background: linear-gradient(90deg, rgba(215, 173, 110, 0.82), rgba(215, 173, 110, 0));
+  content: "";
+  flex-shrink: 0;
+  width: clamp(24px, 3vw, 44px);
+  height: 1px;
+  background: linear-gradient(90deg, rgba(231, 189, 124, 0.06), rgba(231, 189, 124, 0.76));
 }
 
 .eyebrow__mark {
   flex-shrink: 0;
-  width: 32px;
-  height: 32px;
+  width: 30px;
+  height: 30px;
   filter: drop-shadow(0 4px 9px rgba(0, 0, 0, 0.55));
 }
 
-/* -------------------------------------------------------------------------- *
- * Wordmark — one line, centred, in the game's Cinzel
- * -------------------------------------------------------------------------- */
 .wordmark {
-  margin: clamp(16px, 2.8vh, 26px) 0 clamp(24px, 4vh, 38px);
-  color: var(--cream);
+  margin: clamp(18px, 2.6vh, 27px) 0 0;
+  color: #fff2da;
   font-family: var(--font-display);
-  font-size: clamp(1.65rem, 8.6vw, 6.6rem);
+  font-size: clamp(2.95rem, 5vw, 5.25rem);
   font-weight: 700;
   letter-spacing: 0.012em;
-  line-height: 1;
-  text-align: center;
+  line-height: 0.94;
   text-transform: uppercase;
+  text-shadow: 0 2px 2px rgba(0, 0, 0, 0.56), 0 10px 34px rgba(0, 0, 0, 0.6);
+}
+
+.wordmark span {
+  display: block;
   white-space: nowrap;
-  text-shadow: 0 2px 2px rgba(0, 0, 0, 0.6), 0 8px 32px rgba(0, 0, 0, 0.62);
+}
+
+.hero__tagline {
+  margin: clamp(16px, 2.2vh, 23px) 0 clamp(23px, 3.4vh, 34px);
+  color: rgba(245, 236, 217, 0.84);
+  font-family: var(--font-body);
+  font-size: clamp(14px, 1.2vw, 17px);
+  letter-spacing: 0.012em;
+  line-height: 1.5;
+  text-shadow: 0 1px 12px rgba(0, 0, 0, 0.76);
+  text-wrap: pretty;
 }
 
 /* -------------------------------------------------------------------------- *
- * Download bar and the three platform rows
+ * Download menu
  * -------------------------------------------------------------------------- */
 .download-menu {
-  width: min(100%, 408px);
+  width: min(100%, 388px);
 }
 
 .ui-button {
@@ -283,7 +424,7 @@ p {
   align-items: center;
   gap: 12px;
   width: 100%;
-  height: 58px;
+  height: 56px;
   padding: 0 16px 0 18px;
   border: 1px solid transparent;
   border-radius: 3px;
@@ -331,6 +472,7 @@ p {
   letter-spacing: 0.12em;
   line-height: 1;
   text-transform: uppercase;
+  white-space: nowrap;
 }
 
 .ui-button__meta + .ui-button__arrow {
@@ -338,7 +480,7 @@ p {
   color: var(--gold-bright);
 }
 
-/* Primary action: the game's wax-red menu bar. */
+/* Primary action: the game's wax-red menu plaque. */
 .ui-button--download {
   background: linear-gradient(180deg, #c34b3f 0%, #ad3931 56%, #992d27 100%);
   border-color: rgba(247, 207, 163, 0.45);
@@ -374,34 +516,28 @@ p {
   outline-offset: 3px;
 }
 
-.ui-button--download:focus-visible .ui-button__arrow {
-  transform: translateX(3px);
-}
-
-/* The latest release's version and age stay visible even while the menu is
-   closed, so the user knows what the Download button will offer. */
+/* Release version + recency line, always visible under Download. */
 .release-stamp {
   display: flex;
   align-items: center;
-  justify-content: center;
   gap: 7px;
   width: 100%;
   margin-top: 10px;
   overflow: hidden;
-  color: rgba(226, 203, 162, 0.86);
+  color: rgba(226, 203, 162, 0.88);
   font-family: var(--font-ui);
   font-size: 10px;
   font-weight: 600;
   letter-spacing: 0.14em;
   line-height: 1.5;
-  text-align: center;
-  text-overflow: ellipsis;
-  text-shadow: 0 1px 9px rgba(0, 0, 0, 0.72);
+  text-align: left;
+  text-shadow: 0 1px 9px rgba(0, 0, 0, 0.76);
   text-transform: uppercase;
   white-space: nowrap;
 }
 
-.release-stamp > span:last-child {
+.release-stamp [data-release-summary-text] {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -429,6 +565,35 @@ p {
   box-shadow: 0 0 0 3px rgba(232, 216, 185, 0.1);
 }
 
+.release-stamp[data-channel="dev"] {
+  color: #f3d5a2;
+}
+
+.release-stamp[data-channel="dev"] .release-stamp__dot {
+  background: #f3ae5b;
+  box-shadow: 0 0 0 3px rgba(243, 174, 91, 0.16);
+}
+
+.release-stamp__badge {
+  flex-shrink: 0;
+  margin-left: 2px;
+  padding: 2px 6px;
+  border: 1px solid rgba(245, 181, 106, 0.6);
+  border-radius: 2px;
+  background: rgba(122, 48, 33, 0.56);
+  color: #ffe3b0;
+  font-size: 8px;
+  font-weight: 600;
+  letter-spacing: 0.13em;
+  line-height: 1.2;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.release-stamp__badge[hidden] {
+  display: none;
+}
+
 @keyframes stamp-pulse {
   50% {
     opacity: 0.35;
@@ -439,7 +604,7 @@ html:not(.js) .release-stamp {
   display: none;
 }
 
-/* The platform list expands smoothly from zero height. */
+/* The platform list expands from zero height, independent of the map zoom. */
 .platform-options {
   display: grid;
   grid-template-rows: 1fr;
@@ -452,7 +617,7 @@ html:not(.js) .release-stamp {
   flex-direction: column;
   gap: 8px;
   min-height: 0;
-  max-height: min(48dvh, 430px);
+  max-height: min(34vh, 360px);
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -521,19 +686,15 @@ html:not(.js) .release-stamp {
   }
 }
 
-/* Platform rows: dark petrol bars with brass icons, like the lobby menu. */
+/* Platform rows: dark petrol bars with brass icons. */
 .ui-button--platform {
-  height: 54px;
+  height: 52px;
   padding: 0 15px 0 17px;
   border-color: rgba(234, 214, 177, 0.24);
-  background: rgba(8, 29, 36, 0.93);
+  background: rgba(8, 29, 36, 0.94);
   color: var(--cream);
   font-size: 18px;
   box-shadow: 0 10px 24px -16px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 247, 230, 0.06);
-}
-
-.ui-button--platform .ui-button__icon {
-  color: var(--gold);
 }
 
 .ui-button--asset {
@@ -549,7 +710,7 @@ html:not(.js) .release-stamp {
 }
 
 .ui-button--platform:hover {
-  background: rgba(17, 48, 57, 0.96);
+  background: rgba(17, 48, 57, 0.97);
   border-color: rgba(234, 214, 177, 0.56);
 }
 
@@ -572,7 +733,7 @@ html:not(.js) .release-stamp {
 .release-groups {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 13px;
 }
 
 .release-groups[hidden],
@@ -598,7 +759,7 @@ html:not(.js) .release-stamp {
   letter-spacing: 0.17em;
   line-height: 1.45;
   text-align: left;
-  text-shadow: 0 1px 9px rgba(0, 0, 0, 0.7);
+  text-shadow: 0 1px 9px rgba(0, 0, 0, 0.72);
   text-transform: uppercase;
 }
 
@@ -623,17 +784,17 @@ html:not(.js) .release-stamp {
 .os-group__items {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 7px;
 }
 
 .release-missing {
   padding: 1px 3px 0;
-  color: rgba(226, 213, 186, 0.68);
+  color: rgba(226, 213, 186, 0.72);
   font-family: var(--font-body);
   font-size: 12px;
   line-height: 1.5;
   text-align: center;
-  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.7);
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.72);
 }
 
 .release-footer {
@@ -669,8 +830,7 @@ html:not(.js) .release-stamp {
   border-radius: 2px;
 }
 
-/* Loading, empty, missing-release and error states live in the same slot as
-   the download list, so the menu never shows stale or dead platform buttons. */
+/* Loading, empty, missing-release and error states share the list's slot. */
 .release-state {
   display: flex;
   flex-direction: column;
@@ -680,7 +840,7 @@ html:not(.js) .release-stamp {
   border: 1px solid rgba(234, 214, 177, 0.2);
   border-left: 2px solid var(--gold);
   border-radius: 3px;
-  background: rgba(6, 23, 29, 0.92);
+  background: rgba(6, 23, 29, 0.94);
   color: #c4c9be;
   box-shadow: 0 10px 24px -16px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 247, 230, 0.06);
   font-family: var(--font-body);
@@ -770,33 +930,298 @@ html:not(.js) .release-state--loading {
 }
 
 /* -------------------------------------------------------------------------- *
- * Small credits trigger, top-right
+ * Message board: the game's dark header + letterpaper body
  * -------------------------------------------------------------------------- */
-.corner-credits {
+.message-board {
+  position: relative;
+  justify-self: end;
+  align-self: start;
+  width: min(100%, 340px);
+  margin-top: clamp(0px, 2.4vh, 24px);
+  border-radius: 3px;
+  box-shadow: 0 24px 56px -20px rgba(0, 0, 0, 0.9), 0 2px 5px rgba(0, 0, 0, 0.46);
+}
+
+.message-board__bar {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 42px;
+  padding: 0 14px 0 13px;
+  border: 1px solid rgba(231, 189, 124, 0.46);
+  border-bottom: 0;
+  border-radius: 3px 3px 0 0;
+  background: linear-gradient(180deg, #132d38 0%, #0c1e27 100%);
+  color: #fff1d7;
+  box-shadow: inset 0 1px 0 rgba(255, 240, 209, 0.07);
+}
+
+.message-board__icon {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.4));
+}
+
+.message-board__bar h2 {
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.165em;
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+.message-board__folio {
+  margin-left: auto;
+  color: rgba(231, 189, 124, 0.7);
+  font-family: var(--font-ui);
+  font-size: 9px;
+  letter-spacing: 0.14em;
+  line-height: 1;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.message-board__paper {
+  position: relative;
+  padding: 19px 21px 18px;
+  border: 1px solid rgba(91, 64, 32, 0.6);
+  border-top: 0;
+  border-radius: 0 0 3px 3px;
+  color: var(--paper-ink);
+  background:
+    radial-gradient(circle at 16% 0%, rgba(255, 251, 233, 0.68), transparent 44%),
+    repeating-linear-gradient(
+      0deg,
+      rgba(72, 46, 21, 0.018) 0,
+      rgba(72, 46, 21, 0.018) 1px,
+      transparent 1px,
+      transparent 4px
+    ),
+    linear-gradient(180deg, #ecdfc7 0%, #e5d5b8 58%, #d8c5a5 100%);
+  box-shadow: inset 0 0 28px rgba(91, 62, 29, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+
+.message-board__paper::before {
+  content: "";
   position: absolute;
-  top: clamp(16px, 3.4vh, 30px);
-  right: var(--gutter);
-  z-index: 4;
-  padding: 6px 0;
-  color: rgba(229, 215, 190, 0.72);
+  inset: 7px;
+  border: 1px solid rgba(109, 77, 36, 0.16);
+  pointer-events: none;
+}
+
+.message-board__dateline {
+  position: relative;
+  margin-bottom: 8px;
+  color: #8d2d26;
   font-family: var(--font-ui);
   font-size: 9.5px;
   font-weight: 600;
   letter-spacing: 0.18em;
   line-height: 1.4;
   text-transform: uppercase;
-  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.7);
-  transition: color 0.22s ease;
 }
 
-.corner-credits:hover {
+.message-board__lead {
+  position: relative;
+  font-family: var(--font-reading);
+  font-size: 16.5px;
+  line-height: 1.5;
+  color: #222a28;
+  text-wrap: pretty;
+}
+
+.message-board__body {
+  position: relative;
+  margin-top: 9px;
+  font-family: var(--font-reading);
+  font-size: 14.5px;
+  line-height: 1.5;
+  color: #3f433c;
+  text-wrap: pretty;
+}
+
+.message-board__stats {
+  position: relative;
+  display: flex;
+  margin: 15px 0 0;
+  padding: 12px 0 0;
+  border-top: 1px solid rgba(93, 65, 31, 0.24);
+  list-style: none;
+}
+
+.message-board__stats li {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 0 6px;
+  border-left: 1px solid rgba(93, 65, 31, 0.18);
+}
+
+.message-board__stats li:first-child {
+  border-left: 0;
+}
+
+.message-board__stats strong {
+  color: #702621;
+  font-family: var(--font-display);
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.message-board__stats span {
+  color: #48473e;
+  font-family: var(--font-ui);
+  font-size: 8.5px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  line-height: 1.3;
+  text-transform: uppercase;
+}
+
+/* -------------------------------------------------------------------------- *
+ * Itch.io call-to-action: the game's wax-red bottom-right campaign plaque
+ * -------------------------------------------------------------------------- */
+.scene-footer {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 40;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 0 clamp(16px, 2.8vw, 38px) clamp(16px, 3vh, 28px);
+  pointer-events: none;
+}
+
+.itch-cta {
+  position: relative;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 242px;
+  height: 62px;
+  padding: 0 15px 0 16px;
+  border: 1px solid rgba(247, 207, 163, 0.58);
+  border-radius: 2px;
+  background: linear-gradient(180deg, #c34b3f 0%, #ad3931 58%, #982c26 100%);
+  color: #fff8ea;
+  text-decoration: none;
+  pointer-events: auto;
+  box-shadow: 0 16px 32px -14px rgba(0, 0, 0, 0.9), inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.25);
+  transition: background-color 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease,
+    transform 0.2s var(--ease);
+}
+
+.itch-cta::before {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border: 1px solid rgba(255, 232, 192, 0.13);
+  border-radius: 1px;
+  pointer-events: none;
+}
+
+.itch-cta:hover {
+  border-color: rgba(255, 231, 192, 0.86);
+  background: linear-gradient(180deg, #cf5447 0%, #b83f36 58%, #a2332c 100%);
+  box-shadow: 0 20px 38px -14px rgba(0, 0, 0, 0.92), inset 0 1px 0 rgba(255, 255, 255, 0.26);
+  transform: translateY(-2px);
+}
+
+.itch-cta:active {
+  transform: translateY(1px);
+}
+
+.itch-cta:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+
+.itch-cta__icon {
+  flex-shrink: 0;
+  width: 31px;
+  height: 28px;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.25));
+}
+
+.itch-cta__copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+}
+
+.itch-cta__kicker {
+  color: rgba(255, 240, 212, 0.82);
+  font-family: var(--font-ui);
+  font-size: 8px;
+  font-weight: 600;
+  letter-spacing: 0.17em;
+  line-height: 1;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.itch-cta__wordmark {
+  display: block;
+  width: 92px;
+  height: auto;
+}
+
+.itch-cta__arrow {
+  flex-shrink: 0;
+  width: 17px;
+  height: 17px;
+  margin-left: auto;
+  color: #ffe7be;
+  transition: transform 0.25s var(--ease);
+}
+
+.itch-cta:hover .itch-cta__arrow {
+  transform: translate(2px, -2px);
+}
+
+/* -------------------------------------------------------------------------- *
+ * Credits trigger: the small bottom-left control slot from the campaign HUD
+ * -------------------------------------------------------------------------- */
+.credits-trigger {
+  position: relative;
+  z-index: 30;
+  padding: 8px 13px;
+  border: 1px solid rgba(231, 189, 124, 0.28);
+  border-radius: 2px;
+  background: rgba(8, 24, 31, 0.88);
+  color: rgba(231, 218, 193, 0.82);
+  font-family: var(--font-ui);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.17em;
+  line-height: 1.4;
+  pointer-events: auto;
+  text-transform: uppercase;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.72);
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+.credits-trigger:hover {
+  border-color: rgba(231, 189, 124, 0.52);
+  background: rgba(12, 34, 43, 0.94);
   color: var(--cream);
 }
 
-.corner-credits:focus-visible {
+.credits-trigger:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 3px;
-  border-radius: 2px;
 }
 
 /* -------------------------------------------------------------------------- *
@@ -834,15 +1259,15 @@ html:not(.js) .release-state--loading {
 }
 
 .credits-dialog::backdrop {
-  background: rgba(2, 9, 12, 0.78);
+  background: rgba(2, 9, 12, 0.8);
 }
 
 .credits-dialog__head {
   display: flex;
+  flex-shrink: 0;
   align-items: flex-start;
   justify-content: space-between;
   gap: 20px;
-  flex-shrink: 0;
   padding: 25px 28px 17px;
   border-bottom: 1px solid rgba(234, 214, 177, 0.14);
 }
@@ -863,14 +1288,14 @@ html:not(.js) .release-state--loading {
   font-family: var(--font-display);
   font-size: clamp(1.55rem, 3.4vw, 1.95rem);
   font-weight: 700;
-  line-height: 1.08;
   letter-spacing: 0.015em;
+  line-height: 1.08;
   text-transform: uppercase;
 }
 
 .credits-dialog__close {
-  flex-shrink: 0;
   display: grid;
+  flex-shrink: 0;
   place-items: center;
   width: 38px;
   height: 38px;
@@ -900,8 +1325,8 @@ html:not(.js) .release-state--loading {
   padding: 20px 28px 26px;
   overflow-y: auto;
   overscroll-behavior: contain;
-  scrollbar-width: thin;
   scrollbar-color: rgba(215, 173, 110, 0.44) transparent;
+  scrollbar-width: thin;
 }
 
 .credits-dialog__body::-webkit-scrollbar {
@@ -948,67 +1373,158 @@ html:not(.js) .release-state--loading {
 }
 
 /* -------------------------------------------------------------------------- *
- * Phones
+ * Narrow viewports: stack the hero and message board; the page may scroll
  * -------------------------------------------------------------------------- */
-@media (max-width: 760px) {
-  .screen {
-    background-position: 51% 48%;
+@media (max-width: 980px) {
+  :root {
+    --topbar-h: 60px;
   }
 
-  .screen::after {
-    background: radial-gradient(
-        ellipse 92% 46% at 50% 47%,
-        rgba(4, 14, 18, 0.48) 0%,
-        rgba(4, 14, 18, 0.38) 38%,
-        rgba(4, 14, 18, 0.14) 68%,
-        rgba(4, 14, 18, 0) 86%
-      ),
-      linear-gradient(180deg, rgba(4, 14, 18, 0.26) 0%, rgba(4, 14, 18, 0) 22%, rgba(4, 14, 18, 0) 74%, rgba(4, 14, 18, 0.32) 100%);
+  .scene {
+    display: flex;
+    flex-direction: column;
   }
 
-  .screen__content {
-    padding: max(20px, env(safe-area-inset-top)) 20px max(20px, env(safe-area-inset-bottom));
+  .scene__shade {
+    background:
+      linear-gradient(180deg, rgba(3, 12, 17, 0.62) 0%, rgba(3, 12, 17, 0.48) 35%, rgba(3, 12, 17, 0.8) 100%),
+      radial-gradient(ellipse at 50% 42%, rgba(2, 9, 13, 0) 34%, rgba(2, 9, 13, 0.5) 100%);
   }
 
-  .rail {
-    padding-block: 6px;
+  .stage {
+    flex: 1 0 auto;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    row-gap: clamp(22px, 3.5vh, 34px);
+    min-height: 0;
+    padding-top: calc(var(--topbar-h) + clamp(22px, 4.5vh, 38px));
+    padding-bottom: 16px;
   }
 
-  .eyebrow {
-    gap: 9px;
-    font-size: 10px;
-    letter-spacing: 0.16em;
+  .hero {
+    align-items: center;
+    max-width: 590px;
+    padding-top: 0;
+    text-align: center;
   }
 
-  .eyebrow::before,
   .eyebrow::after {
-    width: 28px;
-  }
-
-  .eyebrow__mark {
-    width: 28px;
-    height: 28px;
+    content: "";
+    flex-shrink: 0;
+    width: clamp(24px, 3vw, 44px);
+    height: 1px;
+    background: linear-gradient(90deg, rgba(231, 189, 124, 0.76), rgba(231, 189, 124, 0.06));
   }
 
   .wordmark {
-    margin: 15px 0 25px;
-    letter-spacing: 0.006em;
+    font-size: clamp(2.8rem, 10.4vw, 5.1rem);
+  }
+
+  .hero__tagline {
+    text-wrap: balance;
+  }
+
+  .download-menu {
+    width: min(100%, 400px);
+  }
+
+  .release-stamp {
+    justify-content: flex-start;
+  }
+
+  .platform-options__inner {
+    max-height: min(38dvh, 340px);
+  }
+
+  .message-board {
+    justify-self: center;
+    width: min(100%, 440px);
+    margin-top: 0;
+    text-align: left;
+  }
+
+  .message-board__paper {
+    padding: 20px 24px 19px;
+  }
+
+  .scene-footer {
+    position: relative;
+    z-index: 4;
+    flex-shrink: 0;
+    align-items: center;
+    padding: 0 var(--gutter) 22px;
+    pointer-events: auto;
+  }
+}
+
+@media (max-width: 600px) {
+  :root {
+    --topbar-h: 52px;
+    --gutter: 18px;
+  }
+
+  .phase-bar {
+    gap: 8px;
+    padding: 0 14px;
+  }
+
+  .phase-plaque {
+    min-width: 190px;
+    height: 38px;
+    padding: 0 14px;
+  }
+
+  .phase-plaque__text {
+    font-size: 17px;
+  }
+
+  .phase-plaque__diamond {
+    width: 3px;
+    height: 3px;
+  }
+
+  .stage {
+    row-gap: 24px;
+    padding-top: calc(var(--topbar-h) + 24px);
+    padding-bottom: 14px;
+  }
+
+  .eyebrow {
+    gap: 8px;
+    font-size: 10px;
+    letter-spacing: 0.17em;
+  }
+
+  .eyebrow__mark {
+    width: 26px;
+    height: 26px;
+  }
+
+  .wordmark {
+    margin-top: 16px;
+    font-size: clamp(2.6rem, 12vw, 4rem);
+  }
+
+  .hero__tagline {
+    margin: 14px 0 22px;
+    font-size: 13.5px;
+    line-height: 1.45;
   }
 
   .download-menu {
     width: 100%;
-    max-width: 370px;
+    max-width: 388px;
   }
 
   .ui-button {
-    height: 56px;
+    height: 55px;
     padding: 0 14px 0 16px;
     font-size: 18px;
   }
 
   .ui-button--platform {
-    height: 53px;
-    font-size: 17.5px;
+    height: 51px;
+    font-size: 17px;
   }
 
   .ui-button__meta {
@@ -1023,7 +1539,15 @@ html:not(.js) .release-state--loading {
   }
 
   .release-groups {
-    gap: 12px;
+    gap: 11px;
+  }
+
+  .os-group {
+    gap: 5px;
+  }
+
+  .os-group__items {
+    gap: 6px;
   }
 
   .os-group__title {
@@ -1034,11 +1558,84 @@ html:not(.js) .release-state--loading {
     font-size: 7.5px;
   }
 
-  .corner-credits {
-    top: max(13px, env(safe-area-inset-top));
-    right: 20px;
+  .release-state {
+    padding: 12px 14px 13px;
+    font-size: 12.5px;
+  }
+
+  .message-board {
+    width: 100%;
+    max-width: 440px;
+  }
+
+  .message-board__bar {
+    height: 38px;
+    padding: 0 12px;
+  }
+
+  .message-board__bar h2 {
+    font-size: 11px;
+  }
+
+  .message-board__paper {
+    padding: 16px 17px 15px;
+  }
+
+  .message-board__lead {
+    font-size: 15.5px;
+  }
+
+  .message-board__body {
+    font-size: 13.5px;
+  }
+
+  .message-board__stats {
+    margin-top: 13px;
+    padding-top: 10px;
+  }
+
+  .message-board__stats strong {
+    font-size: 17px;
+  }
+
+  .message-board__stats span {
+    font-size: 8px;
+  }
+
+  .itch-cta {
+    gap: 8px;
+    min-width: 0;
+    height: 54px;
+    padding: 0 11px;
+  }
+
+  .itch-cta__icon {
+    width: 26px;
+    height: 24px;
+  }
+
+  .itch-cta__kicker {
+    font-size: 7px;
+    letter-spacing: 0.13em;
+  }
+
+  .itch-cta__wordmark {
+    width: 78px;
+  }
+
+  .itch-cta__arrow {
+    width: 15px;
+    height: 15px;
+  }
+
+  .credits-trigger {
+    padding: 7px 10px;
     font-size: 8.5px;
-    letter-spacing: 0.15em;
+    letter-spacing: 0.14em;
+  }
+
+  .scene-footer {
+    padding: 0 var(--gutter) 16px;
   }
 
   .credits-dialog__head {
@@ -1056,63 +1653,174 @@ html:not(.js) .release-state--loading {
 }
 
 @media (max-width: 340px) {
-  .screen__content {
-    padding-inline: 16px;
+  :root {
+    --gutter: 16px;
   }
 
-  .corner-credits {
-    right: 16px;
-  }
-
-  .eyebrow {
-    font-size: 9px;
-    gap: 7px;
-  }
-
-  .eyebrow__mark {
-    width: 25px;
-    height: 25px;
-  }
-
-  .eyebrow::before,
-  .eyebrow::after {
-    width: 20px;
-  }
-}
-
-/* -------------------------------------------------------------------------- *
- * Short windows (landscape phones, small browser windows)
- * -------------------------------------------------------------------------- */
-@media (max-height: 560px) {
-  .screen__content {
-    padding-block: 14px;
-  }
-
-  .rail {
-    padding-block: 2px;
+  .stage {
+    padding-bottom: 12px;
   }
 
   .wordmark {
-    margin: 10px 0 15px;
+    font-size: 2.55rem;
+  }
+
+  .hero__tagline {
+    font-size: 12.5px;
   }
 
   .ui-button {
-    height: 47px;
     font-size: 17px;
   }
 
   .ui-button--platform {
+    font-size: 16px;
+  }
+
+  .ui-button__meta {
+    font-size: 8.5px;
+    letter-spacing: 0.07em;
+  }
+
+  .message-board__paper {
+    padding: 14px 14px 13px;
+  }
+
+  .message-board__lead {
+    font-size: 14.5px;
+  }
+
+  .itch-cta {
+    padding: 0 10px;
+  }
+
+  .scene-footer {
+    padding: 0 var(--gutter) 14px;
+  }
+}
+
+/* -------------------------------------------------------------------------- *
+ * Short windows: tighten vertical spacing but keep everything reachable
+ * -------------------------------------------------------------------------- */
+@media (max-height: 820px) and (min-width: 981px) {
+  .stage {
+    padding-top: calc(var(--topbar-h) + 22px);
+  }
+
+  .hero {
+    padding-top: 0;
+  }
+}
+
+@media (max-height: 600px) and (min-width: 981px) {
+  .stage {
+    padding-top: calc(var(--topbar-h) + 22px);
+    padding-bottom: 84px;
+  }
+
+  .hero {
+    padding-top: 0;
+  }
+
+  .wordmark {
+    margin-top: 15px;
+    font-size: clamp(2.7rem, 4.9vw, 4.2rem);
+  }
+
+  .hero__tagline {
+    margin: 12px 0 18px;
+  }
+
+  .platform-options__inner {
+    max-height: min(40vh, 290px);
+  }
+}
+
+@media (max-height: 560px) and (max-width: 980px) {
+  .stage {
+    padding-top: calc(var(--topbar-h) + 16px);
+    padding-bottom: 12px;
+  }
+
+  .phase-plaque {
+    height: 36px;
+  }
+
+  .itch-cta {
+    height: 50px;
+  }
+
+  .platform-options__inner {
+    max-height: min(44dvh, 280px);
+  }
+}
+
+@media (max-height: 500px) and (max-width: 980px) {
+  :root {
+    --topbar-h: 54px;
+  }
+
+  .phase-plaque {
+    min-width: 178px;
+    height: 34px;
+    padding: 0 12px;
+  }
+
+  .phase-plaque__text {
+    font-size: 15px;
+  }
+
+  .stage {
+    row-gap: 16px;
+    padding-top: calc(var(--topbar-h) + 10px);
+    padding-bottom: 10px;
+  }
+
+  .eyebrow {
+    font-size: 9.5px;
+  }
+
+  .eyebrow__mark {
+    width: 22px;
+    height: 22px;
+  }
+
+  .wordmark {
+    margin-top: 8px;
+    font-size: clamp(2rem, 9vh, 2.7rem);
+    line-height: 0.92;
+  }
+
+  .hero__tagline {
+    margin: 8px 0 12px;
+    font-size: 12px;
+  }
+
+  .download-menu {
+    width: min(100%, 350px);
+  }
+
+  .ui-button {
     height: 44px;
     font-size: 16px;
   }
 
+  .ui-button--platform {
+    height: 42px;
+    font-size: 15px;
+  }
+
   .release-stamp {
-    margin-top: 6px;
-    font-size: 8.5px;
+    margin-top: 5px;
+    font-size: 8px;
+  }
+
+  .platform-options__inner {
+    max-height: 132px;
   }
 
   .release-groups {
-    gap: 10px;
+    gap: 8px;
   }
 
   .os-group {
@@ -1123,87 +1831,25 @@ html:not(.js) .release-state--loading {
     gap: 5px;
   }
 
-  .release-state {
-    padding: 10px 13px 11px;
-    font-size: 12px;
-  }
-
-  .platform-options__inner {
-    gap: 6px;
-  }
-
-  .platform-options,
-  .js .download-menu.is-open .platform-options {
-    margin-top: 6px;
-  }
-
-  .corner-credits {
-    top: 10px;
-  }
-}
-
-@media (max-height: 400px) and (min-width: 480px) {
-  .screen__content {
-    padding-top: 9px;
-    padding-bottom: 9px;
-  }
-
-  .eyebrow {
-    font-size: 9.5px;
-  }
-
-  .eyebrow__mark {
-    width: 24px;
-    height: 24px;
-  }
-
-  .eyebrow::before,
-  .eyebrow::after {
-    width: 30px;
-  }
-
-  .wordmark {
-    margin: 7px 0 11px;
-  }
-
-  .ui-button {
-    height: 42px;
-    font-size: 16px;
-  }
-
-  .ui-button--platform {
-    height: 40px;
-    font-size: 15px;
-  }
-
-  .release-groups {
-    gap: 8px;
-  }
-
   .os-group__title {
     font-size: 9px;
   }
 
-  .release-missing {
-    font-size: 10.5px;
+  .message-board {
+    width: min(100%, 390px);
   }
 
-  .platform-options__inner {
-    gap: 5px;
+  .message-board__paper {
+    padding: 16px 20px 15px;
   }
 
-  .platform-options,
-  .js .download-menu.is-open .platform-options {
-    margin-top: 5px;
-  }
-
-  .corner-credits {
-    top: 6px;
+  .message-board__lead {
+    font-size: 15px;
   }
 }
 
 /* -------------------------------------------------------------------------- *
- * Reduced motion: keep the reveal, drop the movement
+ * Reduced motion: state changes stay instant, no reveal or zoom animation
  * -------------------------------------------------------------------------- */
 @media (prefers-reduced-motion: reduce) {
   *,

@@ -24,7 +24,19 @@ const CHROME_CANDIDATES = [
   'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
 ].filter(Boolean);
 const CHROME = CHROME_CANDIDATES.find((candidate) => fs.existsSync(candidate));
-const CDP_PORT = 9335;
+// The old fixed 9335 now falls inside a Windows excluded-port range. Ask the
+// OS for a free loopback port instead of hard-coding one.
+async function getFreeTcpPort() {
+  return new Promise((resolve, reject) => {
+    const probe = http.createServer();
+    probe.once('error', reject);
+    probe.listen(0, '127.0.0.1', () => {
+      const port = probe.address().port;
+      probe.close(() => resolve(port));
+    });
+  });
+}
+const CDP_PORT = await getFreeTcpPort();
 
 if (!CHROME) {
   console.error('No Chrome/Edge executable found. Set CHROME_PATH to a Chromium browser.');
@@ -349,6 +361,8 @@ try {
     await cdp.send('Page.navigate', { url: SITE_URL });
     await loaded;
     await cdp.eval('document.fonts.ready.then(() => true)', true);
+    await waitFor(cdp, `(() => { const img = document.querySelector('.scene__map-image'); return !!(img && img.complete && img.naturalWidth > 0); })()`);
+    await cdp.eval(`document.querySelector('.scene__map-image').decode().catch(() => true)`, true);
     if (waitForSummary) {
       await waitFor(cdp, `document.querySelector('[data-release-summary]')?.dataset.state !== 'loading'`);
       await sleep(120);
@@ -423,7 +437,12 @@ try {
         optionsInert: options.inert,
         optionsAriaHidden: options.getAttribute('aria-hidden'),
         summaryState: document.querySelector('[data-release-summary]').dataset.state,
-        summary: document.querySelector('[data-release-summary]').textContent.replace(/\\s+/g, ' ').trim(),
+        summary: (() => {
+          const b = document.querySelector('[data-release-badge]');
+          return (document.querySelector('[data-release-summary-text]').textContent.trim() + (b && !b.hidden ? ' ' + b.textContent.trim() : '')).replace(/\\s+/g, ' ').trim();
+        })(),
+        summaryChannel: document.querySelector('[data-release-summary]').dataset.channel || '',
+        summaryBadge: (() => { const b = document.querySelector('[data-release-badge]'); return b && !b.hidden ? b.textContent.trim() : ''; })(),
         groups: Array.from(options.querySelectorAll('.os-group')).map(g => g.getAttribute('data-os')),
         labels: Array.from(options.querySelectorAll('[data-download-link] .ui-button__label')).map(e => e.textContent),
         metas: Array.from(options.querySelectorAll('[data-download-link] .ui-button__meta')).map(e => e.textContent),
@@ -445,20 +464,35 @@ try {
 
   async function layout(selectors) {
     return cdp.eval(`(() => {
+      const measure = (el) => {
+        if (!el) return null;
+        const r = el.getBoundingClientRect();
+        return {
+          top: +r.top.toFixed(1), left: +r.left.toFixed(1), right: +r.right.toFixed(1), bottom: +r.bottom.toFixed(1),
+          width: +r.width.toFixed(1), height: +r.height.toFixed(1),
+          cx: +(r.left + r.width / 2).toFixed(1), cy: +(r.top + r.height / 2).toFixed(1),
+          insideViewport: r.top >= -1 && r.left >= -1 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1
+        };
+      };
       const data = {};
       const vw = innerWidth, vh = innerHeight;
       for (const sel of ${JSON.stringify(selectors)}) {
         const el = document.querySelector(sel);
-        if (!el) { data[sel] = null; continue; }
-        const r = el.getBoundingClientRect();
-        data[sel] = { top: +r.top.toFixed(1), left: +r.left.toFixed(1), right: +r.right.toFixed(1), bottom: +r.bottom.toFixed(1), width: +r.width.toFixed(1), height: +r.height.toFixed(1), cx: +(r.left + r.width / 2).toFixed(1), cy: +(r.top + r.height / 2).toFixed(1), insideViewport: r.top >= -1 && r.left >= -1 && r.right <= vw + 1 && r.bottom <= vh + 1 };
+        data[sel] = measure(el);
       }
       const h1 = document.querySelector('.wordmark');
-      const range = document.createRange();
-      range.selectNodeContents(h1);
-      const rects = Array.from(range.getClientRects()).map(r => ({ top: +r.top.toFixed(1), left: +r.left.toFixed(1), right: +r.right.toFixed(1), width: +r.width.toFixed(1) }));
-      const rail = document.querySelector('.rail').getBoundingClientRect();
-      const wordrect = h1.getBoundingClientRect();
+      const heroRect = document.querySelector('.hero').getBoundingClientRect();
+      const spans = Array.from(h1.querySelectorAll('span')).map(el => {
+        const r = el.getBoundingClientRect();
+        return { text: el.textContent, top: +r.top.toFixed(1), left: +r.left.toFixed(1), right: +r.right.toFixed(1), bottom: +r.bottom.toFixed(1), width: +r.width.toFixed(1), height: +r.height.toFixed(1) };
+      });
+      const pic = document.querySelector('.scene__map-picture');
+      const transform = getComputedStyle(pic).transform;
+      let scale = 1;
+      try { scale = new DOMMatrixReadOnly(transform).a; } catch (e) {}
+      const phase = document.querySelector('.phase-bar');
+      const footer = document.querySelector('.scene-footer');
+      const mapImage = document.querySelector('.scene__map-image');
       return {
         viewport: { width: vw, height: vh },
         scrollY: window.scrollY,
@@ -466,48 +500,109 @@ try {
         scrollWidth: document.documentElement.scrollWidth,
         rects: data,
         title: {
-          text: h1.textContent.trim(),
-          oneLine: new Set(rects.map(r => r.top)).size === 1,
-          lineCount: new Set(rects.map(r => r.top)).size,
+          text: h1.innerText.replace(/\\s+/g, ' ').trim(),
+          lineCount: new Set(spans.map(r => Math.round(r.top))).size,
           whiteSpace: getComputedStyle(h1).whiteSpace,
-          rects,
-          centeredX: Math.abs((wordrect.left + wordrect.width / 2) - vw / 2) <= 1.5,
+          spans,
+          fitsHero: spans.every(r => r.left >= heroRect.left - 1 && r.right <= heroRect.right + 1),
+          insideViewport: spans.every(r => r.left >= -1 && r.right <= vw + 1),
           fontSize: getComputedStyle(h1).fontSize,
-          width: +wordrect.width.toFixed(1),
-          viewportWidth: vw
+          width: +h1.getBoundingClientRect().width.toFixed(1)
         },
-        railCenteredX: Math.abs((rail.left + rail.width / 2) - vw / 2) <= 1.5,
-        railCenteredY: Math.abs((rail.top + rail.height / 2) - vh / 2) <= 1.5
+        map: {
+          scale: +scale.toFixed(4),
+          transform,
+          naturalWidth: mapImage.naturalWidth,
+          currentSrc: (mapImage.currentSrc || '').split('/').pop()
+        },
+        phaseBar: {
+          text: phase.textContent.replace(/\\s+/g, ' ').trim(),
+          position: getComputedStyle(phase).position
+        },
+        footerPosition: getComputedStyle(footer).position
       };
     })()`);
   }
 
-  async function assertLayout(label, allowInnerScroll = false) {
-    const info = await layout([
-      '.rail',
-      '.eyebrow',
-      '.wordmark',
-      '#download-toggle',
-      '[data-release-summary]',
-      '#platform-options',
-      '.corner-credits',
-    ]);
+  function overlaps(a, b) {
+    return a.left < b.right - 1 && a.right > b.left + 1 && a.top < b.bottom - 1 && a.bottom > b.top + 1;
+  }
+
+  const COMPOSITION_SELECTORS = [
+    '.phase-bar',
+    '.stage',
+    '.hero',
+    '.eyebrow',
+    '.wordmark',
+    '.hero__tagline',
+    '#download-toggle',
+    '[data-release-summary]',
+    '#platform-options',
+    '.message-board',
+    '.scene-footer',
+    '.itch-cta',
+    '.credits-trigger',
+  ];
+
+  async function checkComposition(label, options = {}) {
+    const { desktop = false, allowPageScroll = false, allowInnerScroll = false } = options;
+    const info = await layout(COMPOSITION_SELECTORS);
     results.checks[`layout_${label}`] = info;
-    for (const [selector, rect] of Object.entries(info.rects)) {
-      assert.ok(rect, `${label}: missing ${selector}`);
-      assert.ok(rect.insideViewport, `${label}: ${selector} outside viewport: ${JSON.stringify(rect)}`);
-    }
     const menu = await menuState();
-    if (menu.open) assert.ok(info.rects['#platform-options'].height > 10, `${label}: options did not expand`);
-    assert.ok(info.title.oneLine, `${label}: title wrapped`);
-    assert.ok(info.title.centeredX, `${label}: title not centred`);
-    assert.ok(info.railCenteredX, `${label}: rail not centred horizontally: ${JSON.stringify(info.rects['.rail'])}`);
-    assert.ok(info.railCenteredY, `${label}: rail not centred vertically: ${JSON.stringify(info.rects['.rail'])}`);
-    assert.equal(info.scrollHeight, info.viewport.height, `${label}: document height changed`);
-    assert.equal(info.scrollWidth, info.viewport.width, `${label}: document width changed`);
+    const { width, height } = info.viewport;
+    for (const selector of COMPOSITION_SELECTORS) assert.ok(info.rects[selector], `${label}: missing ${selector}`);
+    assert.equal(info.title.text, 'PAPER ALLIANCES', `${label}: title text`);
+    assert.equal(info.title.lineCount, 2, `${label}: title should be two lines`);
+    assert.ok(info.title.fitsHero, `${label}: a title line escapes the hero column`);
+    assert.ok(info.title.insideViewport, `${label}: title is clipped horizontally`);
+    assert.equal(info.phaseBar.text, 'Spring 1901', `${label}: top bar should contain only the phase`);
+    assert.equal(info.phaseBar.position, 'fixed', `${label}: phase bar should be fixed`);
+    assert.equal(info.scrollWidth, width, `${label}: document width changed`);
+    const bar = info.rects['.phase-bar'];
+    assert.ok(bar.top <= 0.5 && bar.bottom >= 50, `${label}: top bar is not anchored`);
+    assert.ok(!overlaps(info.rects['.hero'], info.rects['.message-board']), `${label}: hero overlaps the message board`);
+    if (menu.open) assert.ok(info.rects['#platform-options'].height > 20, `${label}: options did not expand`);
+    else assert.ok(info.rects['#platform-options'].height < 1, `${label}: collapsed list still has height`);
+
+    if (desktop) {
+      assert.equal(info.footerPosition, 'fixed', `${label}: footer should be fixed on desktop`);
+      const hero = info.rects['.hero'];
+      const board = info.rects['.message-board'];
+      const cta = info.rects['.itch-cta'];
+      const credits = info.rects['.credits-trigger'];
+      assert.ok(hero.left < width * 0.15, `${label}: hero is not on the left`);
+      assert.ok(board.left > width * 0.55, `${label}: message board is not on the right`);
+      assert.ok(board.right <= width - 16, `${label}: message board overflows right edge`);
+      assert.ok(board.top >= bar.bottom, `${label}: message board collides with top bar`);
+      assert.ok(cta.right <= width && cta.bottom <= height, `${label}: itch plaque leaves the viewport`);
+      assert.ok(credits.left < width * 0.1, `${label}: credits should sit bottom-left`);
+      assert.ok(cta.left > credits.right + 10, `${label}: bottom controls overlap`);
+      assert.ok(cta.top > height * 0.8 && credits.top > height * 0.8, `${label}: bottom controls are not at the bottom`);
+      if (!allowPageScroll) assert.equal(info.scrollHeight, height, `${label}: desktop page should fit one screen`);
+      for (const selector of ['.hero', '.message-board', '#platform-options', '.itch-cta', '.credits-trigger']) {
+        if (!allowPageScroll) assert.ok(info.rects[selector].insideViewport, `${label}: ${selector} outside viewport: ${JSON.stringify(info.rects[selector])}`);
+      }
+    } else {
+      assert.equal(info.footerPosition, 'relative', `${label}: footer should follow the content when stacked`);
+      const hero = info.rects['.hero'];
+      const board = info.rects['.message-board'];
+      const footer = info.rects['.scene-footer'];
+      const cta = info.rects['.itch-cta'];
+      const credits = info.rects['.credits-trigger'];
+      assert.ok(Math.abs(hero.cx - width / 2) <= 1.5, `${label}: hero is not centred when stacked`);
+      assert.ok(Math.abs(board.cx - width / 2) <= 1.5, `${label}: message board is not centred when stacked`);
+      assert.ok(hero.bottom <= board.top + 0.5, `${label}: message board should follow the hero`);
+      assert.ok(board.bottom <= footer.top + 1, `${label}: footer should follow the message board`);
+      assert.ok(cta.left >= credits.right + 1, `${label}: footer controls overlap`);
+      assert.ok(cta.right <= width - 8 && credits.left >= 8, `${label}: footer controls leave the viewport horizontally`);
+      if (allowPageScroll) assert.ok(info.scrollHeight >= height - 1, `${label}: short page did not keep its viewport height`);
+      else assert.equal(info.scrollHeight, height, `${label}: stacked layout should fit one screen`);
+    }
     if (menu.open) {
-      assert.ok(menu.open, `${label}: menu should be open`);
-      assert.ok(menu.innerScrollHeight <= menu.innerClientHeight + 1 || allowInnerScroll, `${label}: unexpected internal scroll`);
+      assert.ok(
+        menu.innerScrollHeight <= menu.innerClientHeight + 1 || allowInnerScroll,
+        `${label}: unexpected internal scroll`
+      );
     }
     return info;
   }
@@ -520,25 +615,44 @@ try {
   results.checks.desktopInitial = await cdp.eval(`(() => {
     const css = (sel, pseudo) => getComputedStyle(document.querySelector(sel), pseudo || null);
     const h1 = document.querySelector('.wordmark');
-    const range = document.createRange();
-    range.selectNodeContents(h1);
-    const distinctTops = new Set(Array.from(range.getClientRects()).map(r => Math.round(r.top))).size;
+    const spans = Array.from(h1.querySelectorAll('span'));
+    const mapImage = document.querySelector('.scene__map-image');
+    const itch = document.querySelector('.itch-cta');
+    const itchImages = Array.from(itch.querySelectorAll('img'));
     return {
       title: document.title,
       h1: h1.innerText.replace(/\\s+/g, ' ').trim(),
-      titleLineCount: distinctTops,
+      titleSpanCount: spans.length,
+      titleLineCount: new Set(spans.map(s => Math.round(s.getBoundingClientRect().top))).size,
       titleWhiteSpace: css('.wordmark').whiteSpace,
       fonts: {
         cinzel: document.fonts.check('700 16px "Cinzel"'),
         barlow: document.fonts.check('400 16px "Barlow"'),
-        barlowSC: document.fonts.check('600 16px "Barlow Semi Condensed"')
+        barlowSC: document.fonts.check('600 16px "Barlow Semi Condensed"'),
+        crimson: document.fonts.check('400 16px "Crimson Text"')
       },
-      mapBackground: css('.screen').backgroundImage,
-      mapSize: css('.screen').backgroundSize,
-      mistBackground: css('.screen', '::before').backgroundImage,
-      veilBackground: css('.screen', '::after').backgroundImage,
-      htmlOverflow: css('html').overflow,
-      bodyOverflow: css('body').overflow,
+      mapImage: {
+        currentSrc: (mapImage.currentSrc || '').split('/').pop(),
+        naturalWidth: mapImage.naturalWidth,
+        naturalHeight: mapImage.naturalHeight,
+        objectFit: getComputedStyle(mapImage).objectFit,
+        pictureTransform: css('.scene__map-picture').transform
+      },
+      phaseBarText: document.querySelector('.phase-bar').textContent.replace(/\\s+/g, ' ').trim(),
+      messageBoard: {
+        title: document.getElementById('message-board-title').textContent.trim(),
+        lead: document.querySelector('.message-board__lead').textContent.trim(),
+        body: document.querySelector('.message-board__body').textContent.trim(),
+        stats: Array.from(document.querySelectorAll('.message-board__stats strong')).map(e => e.textContent)
+      },
+      itch: {
+        href: itch.getAttribute('href'),
+        target: itch.getAttribute('target'),
+        rel: itch.getAttribute('rel'),
+        ariaLabel: itch.getAttribute('aria-label'),
+        imagesLoaded: itchImages.every(img => img.complete && img.naturalWidth > 0),
+        imageCount: itchImages.length
+      },
       hasStaticDownloadHref: !!document.querySelector('a[href*="downloads/PaperAlliances"]'),
       hasOfflineToast: !!document.getElementById('toast'),
       hasCreditsTrigger: !!document.querySelector('[data-open-credits]'),
@@ -548,20 +662,42 @@ try {
       duplicateIds: (() => { const ids = {}; document.querySelectorAll('[id]').forEach(e => ids[e.id] = (ids[e.id] || 0) + 1); return Object.entries(ids).filter(([, n]) => n > 1); })(),
       idleAnimationsBeforeOpen: document.getAnimations().filter(a => a.playState === 'running').length,
       summaryState: document.querySelector('[data-release-summary]').dataset.state,
-      summaryText: document.querySelector('[data-release-summary]').textContent.replace(/\\s+/g, ' ').trim()
+      summaryChannel: document.querySelector('[data-release-summary]').dataset.channel,
+      summaryBadgeHidden: document.querySelector('[data-release-badge]').hidden,
+      summaryText: (() => {
+        const b = document.querySelector('[data-release-badge]');
+        return (document.querySelector('[data-release-summary-text]').textContent.trim() + (b && !b.hidden ? ' ' + b.textContent.trim() : '')).replace(/\\s+/g, ' ').trim();
+      })()
     };
   })()`);
-  assert.equal(results.checks.desktopInitial.titleLineCount, 1);
+  assert.equal(results.checks.desktopInitial.titleSpanCount, 2);
+  assert.equal(results.checks.desktopInitial.titleLineCount, 2);
+  assert.equal(results.checks.desktopInitial.h1, 'PAPER ALLIANCES');
   assert.ok(results.checks.desktopInitial.fonts.cinzel);
   assert.ok(results.checks.desktopInitial.fonts.barlow);
   assert.ok(results.checks.desktopInitial.fonts.barlowSC);
+  assert.ok(results.checks.desktopInitial.fonts.crimson);
+  assert.equal(results.checks.desktopInitial.mapImage.currentSrc, 'map-1901.webp');
+  assert.equal(results.checks.desktopInitial.mapImage.naturalWidth, 3840);
+  assert.equal(results.checks.desktopInitial.mapImage.naturalHeight, 2160);
+  assert.equal(results.checks.desktopInitial.mapImage.objectFit, 'cover');
+  assert.equal(results.checks.desktopInitial.phaseBarText, 'Spring 1901');
+  assert.equal(results.checks.desktopInitial.messageBoard.title, 'Message Board');
+  assert.match(results.checks.desktopInitial.messageBoard.lead, /Seven powers wake to the spring of 1901/);
+  assert.deepEqual(results.checks.desktopInitial.messageBoard.stats, ['7', '18', '2–7']);
+  assert.equal(results.checks.desktopInitial.itch.href, 'https://alzelemon.itch.io/');
+  assert.equal(results.checks.desktopInitial.itch.target, '_blank');
+  assert.equal(results.checks.desktopInitial.itch.rel, 'noopener noreferrer');
+  assert.equal(results.checks.desktopInitial.itch.imagesLoaded, true);
+  assert.equal(results.checks.desktopInitial.itch.imageCount, 2);
   assert.equal(results.checks.desktopInitial.hasStaticDownloadHref, false);
   assert.equal(results.checks.desktopInitial.hasOfflineToast, false);
   assert.deepEqual(results.checks.desktopInitial.duplicateIds, []);
   assert.equal(results.checks.desktopInitial.summaryState, 'ready');
+  assert.equal(results.checks.desktopInitial.summaryChannel, 'release');
+  assert.equal(results.checks.desktopInitial.summaryBadgeHidden, true);
   assert.match(results.checks.desktopInitial.summaryText, /Latest release · v1\.2\.3 · 2 hours ago/);
-  results.checks.desktopClosedLayout = await layout(['.rail', '.eyebrow', '.wordmark', '#download-toggle', '[data-release-summary]', '.corner-credits']);
-  assert.ok(results.checks.desktopClosedLayout.railCenteredY);
+  await checkComposition('desktop-closed', { desktop: true });
   await shot('desktop-closed.png');
 
   results.checks.menuClosed = await menuState();
@@ -581,12 +717,25 @@ try {
   assert.equal(closedFocus.focused, false);
   assert.equal(closedFocus.inert, true);
 
-  // Opening with a real mouse click, sampling the reveal and the final layout.
+  // Opening with a real mouse click: the map zooms, the list reveals, the HUD stays still.
+  results.checks.zoomBefore = await cdp.eval(`(() => {
+    const pic = document.querySelector('.scene__map-picture');
+    const board = document.querySelector('.message-board').getBoundingClientRect();
+    return {
+      scale: new DOMMatrixReadOnly(getComputedStyle(pic).transform).a,
+      sceneOpen: document.querySelector('[data-scene]').classList.contains('is-download-open'),
+      board: { left: +board.left.toFixed(1), top: +board.top.toFixed(1), width: +board.width.toFixed(1), height: +board.height.toFixed(1) }
+    };
+  })()`);
+  assert.ok(Math.abs(results.checks.zoomBefore.scale - 1.012) < 0.0005);
+  assert.equal(results.checks.zoomBefore.sceneOpen, false);
   await clickSelector('#download-toggle');
-  await sleep(140);
+  await sleep(160);
   results.checks.openingMid = await menuState();
+  results.checks.zoomMid = await cdp.eval(`new DOMMatrixReadOnly(getComputedStyle(document.querySelector('.scene__map-picture')).transform).a`);
   await shot('desktop-opening.png');
   await waitForMenu(true);
+  await waitFor(cdp, `Math.abs(new DOMMatrixReadOnly(getComputedStyle(document.querySelector('.scene__map-picture')).transform).a - 1.066) < 0.0005`);
   results.checks.menuOpen = await menuState();
   assert.deepEqual(results.checks.menuOpen.groups, ['windows', 'linux', 'macos']);
   assert.deepEqual(results.checks.menuOpen.labels, ['Windows x64', 'Linux x64', 'macOS Universal']);
@@ -598,7 +747,21 @@ try {
   assert.match(results.checks.menuOpen.ariaLabels[0], /Download PaperAlliances-Windows-x64\.zip — Paper Alliances v1\.2\.3, Windows x64 ZIP, 1\.23 GB, released 2 hours ago\./);
   assert.ok(results.checks.menuOpen.hrefs.every((href) => !href.includes('DiplomacyGame')), 'download links must point at the mirror, never the private repo');
   assert.ok(results.checks.menuOpen.opacities.every((opacity) => opacity === '1'));
-  results.checks.desktopOpenLayout = await assertLayout('desktop-open');
+  results.checks.zoomOpen = await cdp.eval(`(() => {
+    const pic = document.querySelector('.scene__map-picture');
+    const board = document.querySelector('.message-board').getBoundingClientRect();
+    return {
+      scale: new DOMMatrixReadOnly(getComputedStyle(pic).transform).a,
+      sceneOpen: document.querySelector('[data-scene]').classList.contains('is-download-open'),
+      board: { left: +board.left.toFixed(1), top: +board.top.toFixed(1), width: +board.width.toFixed(1), height: +board.height.toFixed(1) }
+    };
+  })()`);
+  assert.ok(results.checks.zoomMid > results.checks.zoomBefore.scale + 0.002, 'map scale should be moving mid-transition');
+  assert.ok(results.checks.zoomMid < results.checks.zoomOpen.scale - 0.001, 'map should not have snapped to full zoom');
+  assert.ok(Math.abs(results.checks.zoomOpen.scale - 1.066) < 0.0005);
+  assert.equal(results.checks.zoomOpen.sceneOpen, true);
+  assert.deepEqual(results.checks.zoomOpen.board, results.checks.zoomBefore.board, 'HUD panels must not move with the map');
+  results.checks.desktopOpenLayout = await checkComposition('desktop-open', { desktop: true });
   await shot('desktop-open.png');
 
   // Recency is refreshed without refetching or replacing focused links.
@@ -618,6 +781,10 @@ try {
 
   await pressKey('Escape', 'Escape', 27);
   await waitForMenu(false);
+  await waitFor(cdp, `Math.abs(new DOMMatrixReadOnly(getComputedStyle(document.querySelector('.scene__map-picture')).transform).a - 1.012) < 0.0005`);
+  results.checks.zoomAfterClose = await cdp.eval(`({ scale: new DOMMatrixReadOnly(getComputedStyle(document.querySelector('.scene__map-picture')).transform).a, sceneOpen: document.querySelector('[data-scene]').classList.contains('is-download-open') })`);
+  assert.ok(Math.abs(results.checks.zoomAfterClose.scale - 1.012) < 0.0005);
+  assert.equal(results.checks.zoomAfterClose.sceneOpen, false);
 
   // Escape closes and restores focus; Enter/Tab/Space work as expected.
   await cdp.eval(`document.getElementById('download-toggle').focus()`);
@@ -643,11 +810,11 @@ try {
   // Click outside closes; clicking the trigger again closes too.
   await clickSelector('#download-toggle');
   await waitForMenu(true);
-  await clickPoint(1200, 430);
+  await clickPoint(900, 600);
   await waitForMenu(false);
   assert.equal((await menuState()).open, false);
 
-  // Wheel outside the menu never scrolls the document.
+  // At 1440 x 900 the desktop composition fits; wheel gestures leave the page at 0.
   await cdp.send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: 900, y: 450, deltaX: 0, deltaY: 520 });
   await sleep(250);
   await cdp.send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: 500, y: 450, deltaX: 0, deltaY: -520 });
@@ -678,9 +845,10 @@ try {
   await sleep(100);
   await cdp.eval(`document.getElementById('download-toggle').click()`);
   await waitForMenu(true);
-  results.checks.reducedMotion = await cdp.eval(`({ open: document.querySelector('[data-download-menu]').classList.contains('is-open'), running: document.getAnimations().filter(a => a.playState === 'running').length, opacity: getComputedStyle(document.querySelector('[data-download-link]')).opacity })`);
+  results.checks.reducedMotion = await cdp.eval(`({ open: document.querySelector('[data-download-menu]').classList.contains('is-open'), running: document.getAnimations().filter(a => a.playState === 'running').length, opacity: getComputedStyle(document.querySelector('[data-download-link]')).opacity, mapScale: new DOMMatrixReadOnly(getComputedStyle(document.querySelector('.scene__map-picture')).transform).a })`);
   assert.equal(results.checks.reducedMotion.running, 0);
   assert.equal(results.checks.reducedMotion.opacity, '1');
+  assert.ok(Math.abs(results.checks.reducedMotion.mapScale - 1.066) < 0.0005);
   await cdp.eval(`document.getElementById('download-toggle').click()`);
   await cdp.send('Emulation.setEmulatedMedia', { features: [] });
   await waitForMenu(false);
@@ -792,6 +960,39 @@ try {
   await cdp.eval(`document.getElementById('download-toggle').click()`);
   await waitForMenu(false);
 
+  // Pre-release fallback: a dev build is usable but unmistakably labelled.
+  await setControl({
+    manifest: makeReadyManifest(Date.now(), {
+      version: '0.1dev',
+      tag: 'v0.1dev',
+      prerelease: true,
+      releaseUrl: 'https://github.com/AlzeLemon/PaperAlliancesSite/releases/tag/game-r486877700-dev',
+      downloads: [
+        asset('windows', 'x64', 'ZIP', 'Paper-Alliances-Windows-x64.zip', 1296485606, 'game-r486877700-dev'),
+      ],
+    }),
+  });
+  await load();
+  await clickSelector('#download-toggle');
+  await waitForMenu(true);
+  results.checks.devBuildState = await menuState();
+  assert.equal(results.checks.devBuildState.summaryState, 'ready');
+  assert.equal(results.checks.devBuildState.summaryChannel, 'dev');
+  assert.equal(results.checks.devBuildState.summaryBadge, 'Dev build');
+  assert.match(results.checks.devBuildState.summary, /^v0\.1dev · 2 hours ago\s+Dev build$/);
+  assert.deepEqual(results.checks.devBuildState.groups, ['windows']);
+  assert.deepEqual(results.checks.devBuildState.labels, ['Windows x64']);
+  assert.deepEqual(results.checks.devBuildState.metas, ['ZIP · 1.21 GB']);
+  assert.deepEqual(results.checks.devBuildState.badges, ['Your device']);
+  assert.equal(results.checks.devBuildState.hrefs.length, 1);
+  assert.match(
+    results.checks.devBuildState.ariaLabels[0],
+    /Download Paper-Alliances-Windows-x64\.zip — Paper Alliances v0\.1dev development build, Windows x64 ZIP, 1\.21 GB, released 2 hours ago\./
+  );
+  await shot('desktop-dev-build.png');
+  await clickSelector('#download-toggle');
+  await waitForMenu(false);
+
   console.log('→ OS detection and ordering');
   await resetControl();
   const linuxUaScript = await cdp.send('Page.addScriptToEvaluateOnNewDocument', {
@@ -825,50 +1026,70 @@ try {
   console.log('→ responsive layouts');
   await resetControl();
   // Reload with the normal browser UA (the previous Android injection was removed).
-  async function openResponsive(width, height, mobile, name, allowScroll) {
+  async function responsive(width, height, mobile, name, options = {}) {
+    const {
+      closedMayScroll = false,
+      openMayScroll = false,
+      allowInnerScroll = false,
+    } = options;
+    const desktop = width > 980;
     await viewport(width, height, mobile);
+    await resetControl();
     await load();
-    const closed = await layout(['.rail', '.eyebrow', '.wordmark', '#download-toggle', '[data-release-summary]', '.corner-credits']);
-    results.checks[`responsive_${name}_closed`] = closed;
+    const closed = await checkComposition(`${name}-closed`, { desktop, allowPageScroll: closedMayScroll });
+    await shot(`${name}-closed.png`);
     await clickSelector('#download-toggle');
     await waitForMenu(true);
-    const open = await layout(['.rail', '.eyebrow', '.wordmark', '#download-toggle', '[data-release-summary]', '#platform-options', '.corner-credits']);
+    await waitFor(cdp, `Math.abs(new DOMMatrixReadOnly(getComputedStyle(document.querySelector('.scene__map-picture')).transform).a - 1.066) < 0.0005`);
+    const open = await checkComposition(`${name}-open`, {
+      desktop,
+      allowPageScroll: openMayScroll,
+      allowInnerScroll,
+    });
     open.menu = await menuState();
-    results.checks[`responsive_${name}_open`] = open;
-    for (const selector of ['.rail', '.eyebrow', '.wordmark', '#download-toggle', '[data-release-summary]', '#platform-options', '.corner-credits']) {
-      assert.ok(open.rects[selector]?.insideViewport, `${name}: ${selector} outside viewport: ${JSON.stringify(open.rects[selector])}`);
+    assert.ok(open.map.scale > 1.06, `${name}: map did not zoom when the menu opened`);
+    await shot(`${name}-open.png`);
+
+    if (!desktop && open.scrollHeight > height + 1) {
+      await cdp.eval(`window.scrollTo(0, document.documentElement.scrollHeight)`);
+      await sleep(140);
+      const bottom = await cdp.eval(`(() => {
+        const m = (sel) => { const r = document.querySelector(sel).getBoundingClientRect(); return { top: +r.top.toFixed(1), bottom: +r.bottom.toFixed(1), left: +r.left.toFixed(1), right: +r.right.toFixed(1) }; };
+        return { scrollY: window.scrollY, bar: m('.phase-bar'), footer: m('.scene-footer'), cta: m('.itch-cta'), credits: m('.credits-trigger') };
+      })()`);
+      results.checks[`responsive_${name}_bottom`] = bottom;
+      assert.ok(bottom.scrollY > 0, `${name}: could not scroll to the end`);
+      assert.ok(Math.abs(bottom.bar.top) <= 0.5, `${name}: fixed phase bar scrolled away`);
+      for (const key of ['footer', 'cta', 'credits']) {
+        assert.ok(bottom[key].top >= -1 && bottom[key].bottom <= height + 1, `${name}: ${key} is unreachable at page bottom`);
+      }
+      await shot(`${name}-bottom.png`);
+      await cdp.eval(`window.scrollTo(0, 0)`);
+      await sleep(100);
     }
-    assert.ok(open.title.oneLine, `${name}: title wrapped`);
-    assert.ok(open.railCenteredX, `${name}: not centred X`);
-    assert.ok(open.railCenteredY, `${name}: not centred Y: ${JSON.stringify(open.rects['.rail'])}`);
-    assert.equal(open.scrollHeight, height, `${name}: page scroll height`);
-    assert.equal(open.scrollWidth, width, `${name}: page scroll width`);
-    assert.ok(open.menu.innerScrollHeight <= open.menu.innerClientHeight + 1 || allowScroll, `${name}: inner list clipped`);
-    await shot(`${name}.png`);
-    return open;
+    await clickSelector('#download-toggle');
+    await waitForMenu(false);
+    return { closed, open };
   }
 
-  await openResponsive(1920, 1080, false, 'wide-open', false);
-  await openResponsive(390, 844, true, 'mobile-open', false);
-  // The page is left open from this snapshot; reset for closed mobile art.
-  await viewport(390, 844, true);
-  await load();
-  await shot('mobile-closed.png');
-  await openResponsive(360, 640, true, 'small-phone-open', false);
-  await openResponsive(320, 568, true, 'tiny-phone-open', false);
-  await openResponsive(844, 390, false, 'landscape-open', true);
+  await responsive(1920, 1080, false, 'wide');
+  await responsive(390, 844, true, 'mobile', { openMayScroll: true });
+  await responsive(360, 640, true, 'small-phone', { closedMayScroll: true, openMayScroll: true, allowInnerScroll: true });
+  await responsive(320, 568, true, 'tiny-phone', { closedMayScroll: true, openMayScroll: true, allowInnerScroll: true });
+  await responsive(844, 390, false, 'landscape', { closedMayScroll: true, openMayScroll: true, allowInnerScroll: true });
+  await responsive(1024, 768, false, 'mid-desktop', { allowInnerScroll: true });
 
   console.log('→ overflow list scrolls internally while the page stays still');
-  await viewport(844, 390, false);
+  await viewport(1440, 900, false);
+  await resetControl();
   await setControl({ manifest: makeManyManifest(Date.now()) });
   await load();
   await clickSelector('#download-toggle');
   await waitForMenu(true);
-  results.checks.manyManifest = await layout(['.rail', '.wordmark', '#download-toggle', '[data-release-summary]', '#platform-options']);
+  await waitFor(cdp, `Math.abs(new DOMMatrixReadOnly(getComputedStyle(document.querySelector('.scene__map-picture')).transform).a - 1.066) < 0.0005`);
+  results.checks.manyManifest = await checkComposition('desktop-many', { desktop: true, allowInnerScroll: true });
   results.checks.manyMenu = await menuState();
   assert.ok(results.checks.manyMenu.innerScrollHeight > results.checks.manyMenu.innerClientHeight, 'many manifest should overflow its list');
-  assert.ok(results.checks.manyManifest.rects['#platform-options'].insideViewport);
-  assert.ok(results.checks.manyManifest.railCenteredY);
   assert.deepEqual(results.checks.manyMenu.groups, ['windows', 'linux', 'macos']);
   assert.deepEqual(results.checks.manyMenu.labels.slice(0, 3), ['Windows x64', 'Windows x64', 'Windows arm64']);
   assert.deepEqual(results.checks.manyMenu.labels.slice(3), ['Linux x64', 'Linux arm64', 'macOS Universal']);
@@ -880,18 +1101,8 @@ try {
   assert.ok(results.checks.internalScroll.innerScrollTop > 0, 'the overflowing download list did not scroll');
   assert.equal(results.checks.internalScroll.windowScrollY, 0);
   assert.equal(results.checks.internalScroll.docScrollTop, 0);
-
-  await viewport(320, 568, true);
-  await resetControl();
-  await load();
   await clickSelector('#download-toggle');
-  await waitForMenu(true);
-  results.checks.mobileSmallMenu = await menuState();
-  assert.deepEqual(results.checks.mobileSmallMenu.groups, ['windows', 'linux', 'macos']);
-  const smallInfo = await layout(['.rail', '.eyebrow', '.wordmark', '#download-toggle', '[data-release-summary]', '#platform-options', '.corner-credits']);
-  assert.ok(smallInfo.railCenteredY);
-  assert.ok(smallInfo.rects['.rail'].insideViewport);
-  await shot('tiny-phone-open-final.png');
+  await waitForMenu(false);
 
   // Final background-manifest count and errors.
   results.checks.networkSummary = {
