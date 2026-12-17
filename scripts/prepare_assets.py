@@ -32,7 +32,7 @@ BOARD_CAPTURE = ROOT / "Build" / "AtlasReview" / "Overview.png"
 # it; any last pixel of the brass inner edge is covered by the mist overlay.
 BOARD_CROP = (133, 89, 1469, 841)  # 1336 x 752, 16:9
 MAP_SIZE = (1920, 1080)
-MIST_SIZE = (1440, 810)  # soft alpha overlay; stretched to the viewport by CSS
+MIST_SIZE = (1920, 1080)  # soft alpha overlay; stretched to the viewport by CSS
 
 
 def ensure_dirs() -> None:

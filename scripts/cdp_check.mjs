@@ -495,6 +495,10 @@ try {
       const phase = document.querySelector('.phase-bar');
       const footer = document.querySelector('.scene-footer');
       const mapImage = document.querySelector('.scene__map-image');
+      const fog = document.querySelector('.scene__fog');
+      const fogStyle = getComputedStyle(fog);
+      let fogScale = 1;
+      try { fogScale = new DOMMatrixReadOnly(fogStyle.transform).a; } catch (e) {}
       return {
         viewport: { width: vw, height: vh },
         scrollY: window.scrollY,
@@ -519,6 +523,10 @@ try {
           transform,
           naturalWidth: mapImage.naturalWidth,
           currentSrc: (mapImage.currentSrc || '').split('/').pop()
+        },
+        fog: {
+          opacity: +parseFloat(fogStyle.opacity).toFixed(4),
+          scale: +fogScale.toFixed(4)
         },
         phaseBar: {
           text: phase.textContent.replace(/\\s+/g, ' ').trim(),
@@ -579,6 +587,9 @@ try {
       const cta = info.rects['.itch-cta'];
       const credits = info.rects['.credits-trigger'];
       assert.ok(Math.abs(hero.cx - width / 2) <= 1.5, `${label}: hero is not centred on desktop`);
+      if (!allowPageScroll) {
+        assert.ok(Math.abs(hero.cy - height / 2) <= 1.5, `${label}: hero is not vertically centred`);
+      }
       assert.ok(board.left > width * 0.55, `${label}: message board is not on the right`);
       const rightGap = width - board.right;
       assert.ok(rightGap >= 0 && rightGap <= 16, `${label}: message board should hug the right edge (gap ${rightGap})`);
@@ -729,14 +740,23 @@ try {
   // Opening with a real mouse click: the map zooms, the list reveals, the HUD stays still.
   results.checks.zoomBefore = await cdp.eval(`(() => {
     const pic = document.querySelector('.scene__map-picture');
+    const fog = document.querySelector('.scene__fog');
+    const fogStyle = getComputedStyle(fog);
+    const toggleStyle = getComputedStyle(document.getElementById('download-toggle'));
     const board = document.querySelector('.message-board').getBoundingClientRect();
     return {
       scale: new DOMMatrixReadOnly(getComputedStyle(pic).transform).a,
+      fogOpacity: parseFloat(fogStyle.opacity),
+      fogScale: new DOMMatrixReadOnly(fogStyle.transform).a,
+      buttonScale: toggleStyle.transform === 'none' ? 1 : new DOMMatrixReadOnly(toggleStyle.transform).a,
       sceneOpen: document.querySelector('[data-scene]').classList.contains('is-download-open'),
       board: { left: +board.left.toFixed(1), top: +board.top.toFixed(1), width: +board.width.toFixed(1), height: +board.height.toFixed(1) }
     };
   })()`);
   assert.ok(Math.abs(results.checks.zoomBefore.scale - 1.012) < 0.0005);
+  assert.ok(results.checks.zoomBefore.fogOpacity > 0.94, 'fog should be visible while Download is closed');
+  assert.ok(Math.abs(results.checks.zoomBefore.fogScale - 1.005) < 0.001);
+  assert.ok(Math.abs(results.checks.zoomBefore.buttonScale - 1) < 0.001);
   assert.equal(results.checks.zoomBefore.sceneOpen, false);
   await clickSelector('#download-toggle');
   await sleep(160);
@@ -744,7 +764,11 @@ try {
   results.checks.zoomMid = await cdp.eval(`new DOMMatrixReadOnly(getComputedStyle(document.querySelector('.scene__map-picture')).transform).a`);
   await shot('desktop-opening.png');
   await waitForMenu(true);
-  await waitFor(cdp, `Math.abs(new DOMMatrixReadOnly(getComputedStyle(document.querySelector('.scene__map-picture')).transform).a - 1.066) < 0.0005`);
+  await waitFor(cdp, `(() => {
+    const map = new DOMMatrixReadOnly(getComputedStyle(document.querySelector('.scene__map-picture')).transform).a;
+    const f = getComputedStyle(document.querySelector('.scene__fog'));
+    return Math.abs(map - 1.14) < 0.0005 && parseFloat(f.opacity) < 0.005 && new DOMMatrixReadOnly(f.transform).a > 1.235;
+  })()`);
   results.checks.menuOpen = await menuState();
   assert.deepEqual(results.checks.menuOpen.groups, ['windows', 'linux', 'macos']);
   assert.deepEqual(results.checks.menuOpen.labels, ['Windows x64', 'Linux x64', 'macOS Universal']);
@@ -760,16 +784,24 @@ try {
   assert.ok(results.checks.menuOpen.opacities.every((opacity) => opacity === '1'));
   results.checks.zoomOpen = await cdp.eval(`(() => {
     const pic = document.querySelector('.scene__map-picture');
+    const fogStyle = getComputedStyle(document.querySelector('.scene__fog'));
+    const toggleStyle = getComputedStyle(document.getElementById('download-toggle'));
     const board = document.querySelector('.message-board').getBoundingClientRect();
     return {
       scale: new DOMMatrixReadOnly(getComputedStyle(pic).transform).a,
+      fogOpacity: parseFloat(fogStyle.opacity),
+      fogScale: new DOMMatrixReadOnly(fogStyle.transform).a,
+      buttonScale: new DOMMatrixReadOnly(toggleStyle.transform).a,
       sceneOpen: document.querySelector('[data-scene]').classList.contains('is-download-open'),
       board: { left: +board.left.toFixed(1), top: +board.top.toFixed(1), width: +board.width.toFixed(1), height: +board.height.toFixed(1) }
     };
   })()`);
   assert.ok(results.checks.zoomMid > results.checks.zoomBefore.scale + 0.002, 'map scale should be moving mid-transition');
   assert.ok(results.checks.zoomMid < results.checks.zoomOpen.scale - 0.001, 'map should not have snapped to full zoom');
-  assert.ok(Math.abs(results.checks.zoomOpen.scale - 1.066) < 0.0005);
+  assert.ok(Math.abs(results.checks.zoomOpen.scale - 1.14) < 0.0005);
+  assert.ok(results.checks.zoomOpen.fogOpacity < 0.005, 'fog should be gone while the download list is open');
+  assert.ok(Math.abs(results.checks.zoomOpen.fogScale - 1.24) < 0.002, 'fog should zoom outward as it disappears');
+  assert.ok(Math.abs(results.checks.zoomOpen.buttonScale - 1.06) < 0.002, 'Download button should enlarge while open');
   assert.equal(results.checks.zoomOpen.sceneOpen, true);
   assert.deepEqual(results.checks.zoomOpen.board, results.checks.zoomBefore.board, 'HUD panels must not move with the map');
   results.checks.desktopOpenLayout = await checkComposition('desktop-open', { desktop: true });
@@ -792,9 +824,23 @@ try {
 
   await pressKey('Escape', 'Escape', 27);
   await waitForMenu(false);
-  await waitFor(cdp, `Math.abs(new DOMMatrixReadOnly(getComputedStyle(document.querySelector('.scene__map-picture')).transform).a - 1.012) < 0.0005`);
-  results.checks.zoomAfterClose = await cdp.eval(`({ scale: new DOMMatrixReadOnly(getComputedStyle(document.querySelector('.scene__map-picture')).transform).a, sceneOpen: document.querySelector('[data-scene]').classList.contains('is-download-open') })`);
+  await waitFor(cdp, `(() => {
+    const pic = document.querySelector('.scene__map-picture');
+    const map = new DOMMatrixReadOnly(getComputedStyle(pic).transform).a;
+    const f = getComputedStyle(document.querySelector('.scene__fog'));
+    const t = getComputedStyle(document.getElementById('download-toggle'));
+    const ts = t.transform === 'none' ? 1 : new DOMMatrixReadOnly(t.transform).a;
+    return Math.abs(map - 1.012) < 0.0005 && parseFloat(f.opacity) > 0.94 && Math.abs(new DOMMatrixReadOnly(f.transform).a - 1.005) < 0.001 && Math.abs(ts - 1) < 0.002;
+  })()`);
+  results.checks.zoomAfterClose = await cdp.eval(`(() => {
+    const f = getComputedStyle(document.querySelector('.scene__fog'));
+    const t = getComputedStyle(document.getElementById('download-toggle'));
+    return { scale: new DOMMatrixReadOnly(getComputedStyle(document.querySelector('.scene__map-picture')).transform).a, fogOpacity: parseFloat(f.opacity), fogScale: new DOMMatrixReadOnly(f.transform).a, buttonScale: t.transform === 'none' ? 1 : new DOMMatrixReadOnly(t.transform).a, sceneOpen: document.querySelector('[data-scene]').classList.contains('is-download-open') };
+  })()`);
   assert.ok(Math.abs(results.checks.zoomAfterClose.scale - 1.012) < 0.0005);
+  assert.ok(results.checks.zoomAfterClose.fogOpacity > 0.94);
+  assert.ok(Math.abs(results.checks.zoomAfterClose.fogScale - 1.005) < 0.001);
+  assert.ok(Math.abs(results.checks.zoomAfterClose.buttonScale - 1) < 0.002);
   assert.equal(results.checks.zoomAfterClose.sceneOpen, false);
 
   // Escape closes and restores focus; Enter/Tab/Space work as expected.
@@ -856,10 +902,25 @@ try {
   await sleep(100);
   await cdp.eval(`document.getElementById('download-toggle').click()`);
   await waitForMenu(true);
-  results.checks.reducedMotion = await cdp.eval(`({ open: document.querySelector('[data-download-menu]').classList.contains('is-open'), running: document.getAnimations().filter(a => a.playState === 'running').length, opacity: getComputedStyle(document.querySelector('[data-download-link]')).opacity, mapScale: new DOMMatrixReadOnly(getComputedStyle(document.querySelector('.scene__map-picture')).transform).a })`);
+  results.checks.reducedMotion = await cdp.eval(`(() => {
+    const fog = getComputedStyle(document.querySelector('.scene__fog'));
+    const toggle = getComputedStyle(document.getElementById('download-toggle'));
+    return {
+      open: document.querySelector('[data-download-menu]').classList.contains('is-open'),
+      running: document.getAnimations().filter(a => a.playState === 'running').length,
+      opacity: getComputedStyle(document.querySelector('[data-download-link]')).opacity,
+      mapScale: new DOMMatrixReadOnly(getComputedStyle(document.querySelector('.scene__map-picture')).transform).a,
+      fogOpacity: parseFloat(fog.opacity),
+      fogScale: new DOMMatrixReadOnly(fog.transform).a,
+      buttonScale: new DOMMatrixReadOnly(toggle.transform).a
+    };
+  })()`);
   assert.equal(results.checks.reducedMotion.running, 0);
   assert.equal(results.checks.reducedMotion.opacity, '1');
-  assert.ok(Math.abs(results.checks.reducedMotion.mapScale - 1.066) < 0.0005);
+  assert.ok(Math.abs(results.checks.reducedMotion.mapScale - 1.14) < 0.0005);
+  assert.ok(results.checks.reducedMotion.fogOpacity < 0.005);
+  assert.ok(Math.abs(results.checks.reducedMotion.fogScale - 1.24) < 0.002);
+  assert.ok(Math.abs(results.checks.reducedMotion.buttonScale - 1.06) < 0.002);
   await cdp.eval(`document.getElementById('download-toggle').click()`);
   await cdp.send('Emulation.setEmulatedMedia', { features: [] });
   await waitForMenu(false);
@@ -1079,14 +1140,14 @@ try {
     await shot(`${name}-closed.png`);
     await clickSelector('#download-toggle');
     await waitForMenu(true);
-    await waitFor(cdp, `Math.abs(new DOMMatrixReadOnly(getComputedStyle(document.querySelector('.scene__map-picture')).transform).a - 1.066) < 0.0005`);
+    await waitFor(cdp, `Math.abs(new DOMMatrixReadOnly(getComputedStyle(document.querySelector('.scene__map-picture')).transform).a - 1.14) < 0.0005`);
     const open = await checkComposition(`${name}-open`, {
       desktop,
       allowPageScroll: openMayScroll,
       allowInnerScroll,
     });
     open.menu = await menuState();
-    assert.ok(open.map.scale > 1.06, `${name}: map did not zoom when the menu opened`);
+    assert.ok(open.map.scale > 1.13, `${name}: map did not zoom when the menu opened`);
     await shot(`${name}-open.png`);
 
     if (!desktop && open.scrollHeight > height + 1) {
@@ -1112,6 +1173,8 @@ try {
   }
 
   await responsive(1920, 1080, false, 'wide');
+  await responsive(1366, 768, false, 'laptop', { allowInnerScroll: true });
+  await responsive(1280, 720, false, 'laptop-short', { allowInnerScroll: true });
   await responsive(390, 844, true, 'mobile', { openMayScroll: true });
   await responsive(360, 640, true, 'small-phone', { closedMayScroll: true, openMayScroll: true, allowInnerScroll: true });
   await responsive(320, 568, true, 'tiny-phone', { closedMayScroll: true, openMayScroll: true, allowInnerScroll: true });
@@ -1125,7 +1188,7 @@ try {
   await load();
   await clickSelector('#download-toggle');
   await waitForMenu(true);
-  await waitFor(cdp, `Math.abs(new DOMMatrixReadOnly(getComputedStyle(document.querySelector('.scene__map-picture')).transform).a - 1.066) < 0.0005`);
+  await waitFor(cdp, `Math.abs(new DOMMatrixReadOnly(getComputedStyle(document.querySelector('.scene__map-picture')).transform).a - 1.14) < 0.0005`);
   results.checks.manyManifest = await checkComposition('desktop-many', { desktop: true, allowInnerScroll: true });
   results.checks.manyMenu = await menuState();
   assert.ok(results.checks.manyMenu.innerScrollHeight > results.checks.manyMenu.innerClientHeight, 'many manifest should overflow its list');

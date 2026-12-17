@@ -186,9 +186,9 @@ p {
   transition: transform 1.15s var(--ease);
 }
 
-/* The requested "zoom in a little" is applied only to the map layer. */
+/* Clicking Download pushes the map in noticeably while the mist clears. */
 .scene.is-download-open .scene__map-picture {
-  transform: scale(1.066);
+  transform: scale(1.14);
 }
 
 .scene__map-image {
@@ -221,6 +221,25 @@ p {
       rgba(3, 10, 14, 0.6) 100%
     ),
     radial-gradient(ellipse at 55% 48%, rgba(2, 9, 13, 0) 38%, rgba(2, 9, 13, 0.48) 100%);
+}
+
+/* Fog from the original title scene: dense at the edges, clear in the middle.
+   Opening Download sends it outward while fading to nothing. */
+.scene__fog {
+  position: fixed;
+  inset: -6%;
+  z-index: 2;
+  pointer-events: none;
+  background: url("assets/img/mist-border.webp") center center / 100% 100% no-repeat;
+  opacity: 0.96;
+  transform: scale(1.005);
+  transition: opacity 1.05s var(--ease), transform 1.2s var(--ease);
+  will-change: opacity, transform;
+}
+
+.scene.is-download-open .scene__fog {
+  opacity: 0;
+  transform: scale(1.24);
 }
 
 /* -------------------------------------------------------------------------- *
@@ -331,13 +350,17 @@ p {
  * -------------------------------------------------------------------------- */
 .stage {
   position: relative;
-  z-index: 2;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
   width: 100%;
   max-width: 1800px;
   min-height: 100vh;
   min-height: 100dvh;
   margin: 0 auto;
-  padding: calc(var(--topbar-h) + clamp(18px, 3.2vh, 32px)) var(--gutter) clamp(92px, 11vh, 124px);
+  padding: calc(var(--topbar-h) + clamp(14px, 2.4vh, 24px)) var(--gutter);
 }
 
 .hero {
@@ -523,6 +546,8 @@ p {
   color: #fff8ea;
   box-shadow: 0 15px 32px -15px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.2),
     inset 0 -1px 0 rgba(0, 0, 0, 0.24);
+  transition: background-color 0.22s ease, border-color 0.22s ease, color 0.22s ease,
+    box-shadow 0.22s ease, transform 0.4s var(--ease);
 }
 
 .ui-button--download .ui-button__icon {
@@ -545,6 +570,10 @@ p {
 
 .ui-button:active {
   transform: translateY(1px);
+}
+
+.ui-button--download[aria-expanded="true"] {
+  transform: scale(1.06);
 }
 
 .ui-button--download:focus-visible {
@@ -953,8 +982,9 @@ html:not(.js) .release-state--loading {
  * -------------------------------------------------------------------------- */
 .message-board {
   position: fixed;
-  top: calc(var(--topbar-h) + clamp(215px, 28vh, 270px));
+  top: auto;
   right: clamp(5px, 0.7vw, 10px);
+  bottom: calc(clamp(16px, 3vh, 28px) + 60px + clamp(10px, 1.6vh, 16px));
   z-index: 5;
   width: clamp(300px, 23vw, 340px);
   margin-top: 0;
@@ -1403,6 +1433,7 @@ html:not(.js) .release-state--loading {
     flex: 1 0 auto;
     flex-direction: column;
     align-items: center;
+    justify-content: flex-start;
     row-gap: clamp(22px, 3.5vh, 34px);
     min-height: 0;
     padding-top: calc(var(--topbar-h) + clamp(22px, 4.5vh, 38px));
@@ -1436,6 +1467,7 @@ html:not(.js) .release-state--loading {
     position: relative;
     top: auto;
     right: auto;
+    bottom: auto;
     width: min(100%, 440px);
     margin: 0 auto;
     text-align: left;
@@ -1727,45 +1759,33 @@ html:not(.js) .release-state--loading {
 /* -------------------------------------------------------------------------- *
  * Short windows: tighten vertical spacing but keep everything reachable
  * -------------------------------------------------------------------------- */
-@media (max-height: 820px) and (min-width: 981px) {
-  .stage {
-    padding-top: calc(var(--topbar-h) + 22px);
-  }
-
-  .hero {
-    padding-top: 0;
-  }
-}
-
-@media (max-height: 700px) and (min-width: 981px) {
-  /* Keep the message board clear of the centred hero and the bottom-right plaque. */
-  .message-board {
-    top: auto;
-    bottom: 92px;
-  }
-}
-
-@media (max-height: 600px) and (min-width: 981px) {
-  .stage {
-    padding-top: calc(var(--topbar-h) + 22px);
-    padding-bottom: 84px;
-  }
-
-  .hero {
-    padding-top: 0;
-  }
-
+@media (max-height: 850px) and (min-width: 981px) {
   .wordmark {
-    margin-top: 15px;
-    font-size: clamp(2.7rem, 4.9vw, 4.2rem);
+    font-size: clamp(2.4rem, 5vw, 5rem);
+  }
+}
+
+@media (min-width: 981px) and (max-width: 1300px) {
+  .wordmark {
+    font-size: 4.2vw;
   }
 
+  .message-board {
+    width: clamp(270px, 21.5vw, 300px);
+  }
+}
+
+@media (max-height: 720px) and (min-width: 981px) {
   .hero__tagline {
     margin: 12px 0 18px;
   }
 
+  .release-stamp {
+    margin-top: 7px;
+  }
+
   .platform-options__inner {
-    max-height: min(40vh, 290px);
+    max-height: min(28vh, 220px);
   }
 }
 

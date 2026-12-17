@@ -148,11 +148,17 @@ public if anonymous visitors should be able to download.
   has the right composition while the full map decodes. The current captures
   have been graded and written with `python scripts/build_map.py --source
   <rectified-3840x2160.png>`.
-- **Zoom on Download:** `.scene.is-download-open` eases only the map picture
-  from scale 1.012 to 1.066 over 1.15 s (origin `56% 48%`). The title, message
-  board, top bar, footer controls and download list do not move. Closing via
-  Download, Escape or an outside click eases the map back. Reduced-motion mode
-  makes the state change instant and keeps the final framing.
+- **Zoom on Download:** `.scene.is-download-open` eases the map picture from
+  scale 1.012 to **1.14** over 1.15 s (origin `56% 48%`), and the Download
+  button itself grows to **1.06** while its menu is open. The title, message
+  board, top bar and footer controls stay put. Closing via Download, Escape or
+  an outside click eases everything back. Reduced-motion mode makes the state
+  change instant and keeps the final framing.
+- **Fog:** the original `assets/img/mist-border.webp` procedural mist sits above
+  the map and below the HUD — dark billows and pale steam around the edges with
+  a clear centre behind the hero. On download-open it zooms outward from
+  scale 1.005 to **1.24** while fading from 0.96 to **0**, then returns on
+  close. It is fixed and non-interactive, so it never blocks clicks.
 - **Campaign top bar:** a fixed navy strip with the game's brass hairline,
   wine-red under-edge and a centred dark plaque. It is deliberately decluttered
   to one piece of text — **Spring 1901** — flanked by rules and tiny brass
@@ -160,12 +166,14 @@ public if anonymous visitors should be able to download.
 - **Hero:** the Cinzel wordmark is **centred on one line on every viewport**,
   with the `EUROPE / 1901` eyebrow, tagline and Download menu centred beneath
   it. The HTML and CSS carry explicit comments to keep the wordmark centred
-  and single-line; browser QA enforces both. Narrow viewports use the same
-  centred stack.
+  and single-line; browser QA enforces both. On desktop the whole hero stack is
+  also **centred vertically on the viewport**. Narrow viewports use the same
+  horizontally centred stack.
 - **Message board:** a fixed aside almost glued to the right viewport edge
-  (`5–10 px` gap) on desktop, sitting just below the centred wordmark so the
-  two never collide. It uses the game's dark navy header and letterpaper body,
-  the reading face Crimson Text, a small campaign summary and a three-cell
+  (`5–10 px` gap) on desktop, anchored in the lower-right above the itch.io
+  plaque so it never collides with the vertically centred hero. It uses the
+  game's dark navy header and letterpaper body, the reading face Crimson Text,
+  a small campaign summary and a three-cell
   **7 Powers / 18 Centres / 2–7 Players** strip. On stacked narrow screens it
   returns to normal flow after the hero.
 - **itch.io plaque:** the main game's wax-red bottom-right campaign plaque
@@ -184,8 +192,8 @@ public if anonymous visitors should be able to download.
   interface, the itch.io logo, the adjudicator, typefaces and dynamic builds.
   The old hard-coded "Windows only / does not exist yet" claim is gone.
 
-On desktop (tested 1440 × 900, 1920 × 1080 and 1024 × 768) the hero is centred,
-the message board hugs the right edge, and the full HUD, top bar, footer
+On desktop (tested 1440 × 900, 1920 × 1080, 1366 × 768, 1280 × 720 and 1024 × 768) the hero is centred
+horizontally and vertically, the message board hugs the lower-right edge, and the full HUD, top bar, footer
 controls and open download list fit one viewport. At widths up to 980 px the
 messages stack under the hero, the footer follows the content, and only then
 may the page scroll vertically. Closed layouts fit 390 × 844 exactly; 360 × 640,
@@ -211,6 +219,7 @@ overflow, clipped titles, overlapping HUD items or a covered Download button.
 | `scripts/build_map.py` | Grades and writes the responsive map assets from the rectified 3840 × 2160 Spring 1901 political board capture. |
 | `scripts/prepare_assets.py`, `scripts/package_windows.py` | Legacy source-project helpers retained for icon/social-card/package preparation; not required to serve the site. The new map pipeline is `build_map.py`. |
 | `assets/img/map-1901.webp`, `assets/img/map-1901-1920.webp`, `assets/img/map-1901-blur.webp` | 3840 × 2160 desktop map, 1920 × 1080 narrow-screen fallback and tiny first-paint placeholder. |
+| `assets/img/mist-border.webp` | 1920 × 1080 procedural edge fog (transparent centre) that zooms away when Download opens. |
 | `assets/img/itchio-icon.svg`, `assets/img/itchio-wordmark.svg` | Official itch.io controller mark and wordmark, locally hosted and recoloured cream. |
 | `assets/fonts/` | Cinzel Bold, Barlow Regular, Barlow Semi Condensed SemiBold, Crimson Text Regular + SIL OFL texts. |
 | `og-image.jpg` | 1200 × 630 share card. |
@@ -240,13 +249,15 @@ The browser check starts its own temporary server on a random local port, swaps
   responses. The intentional HTTP 500 during the retry test is logged separately.
 - No idle animations; reduced-motion mode has zero running animations.
 - **Map:** desktop loads the 3840 × 2160 WebP (not the fallback); the picture
-  decodes before screenshots. Opening Download only changes the map picture
-  scale: `1.012 → ~1.036 mid-transition → 1.066`, then back to `1.012` on
-  Escape. The message board's bounding box is unchanged by the zoom, and reduced
+  decodes before screenshots. Opening Download changes the map picture scale:
+  `1.012 → mid-transition → 1.14`, then back to `1.012` on Escape. The fog
+  clears from 0.96 to 0 while scaling 1.005 → 1.24, the Download button grows
+  from 1 to 1.06, and the message board's bounding box is unchanged. Reduced
   motion snaps the framing without any running animation.
 - **Main-game HUD language:** the wordmark is centred and exactly one line on
   every size (the code comments guarding this are backed by Range-rect layout
-  checks); the top bar's only text is `Spring 1901`; the letterpaper aside holds
+  checks), and on desktop its hero rect is centred vertically to within 1.5 px;
+  the top bar's only text is `Spring 1901`; the letterpaper aside holds
   the summary and `7 / 18 / 2–7` stats and, on desktop, ends within 16 px of
   the right viewport edge. The official itch.io icon + wordmark both load with
   no `ALZELEMON ON` caption; its link is `https://alzelemon.itch.io/` with
@@ -270,8 +281,8 @@ The browser check starts its own temporary server on a random local port, swaps
   copy.
 - Many-asset manifest: six packages overflow the inner list and the wheel
   scrolls that list while `window.scrollY` stays 0.
-- Layouts at 1440 × 900, 1920 × 1080, 1024 × 768, 390 × 844, 360 × 640,
-  320 × 568 and 844 × 390. Desktop checks the centred hero / edge-hugging
+- Layouts at 1440 × 900, 1920 × 1080, 1366 × 768, 1280 × 720, 1024 × 768, 390 × 844, 360 × 640,
+  320 × 568 and 844 × 390. Desktop checks the horizontally and vertically centred hero / edge-hugging
   message-board composition and one-screen fit; stacked layouts check centred hero and board,
   footer ordering, fixed top bar, no horizontal overflow, and scroll-to-bottom
   reachability of the Credits and itch controls. 390 × 844 closed fits exactly;
