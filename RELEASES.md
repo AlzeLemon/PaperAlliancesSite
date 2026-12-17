@@ -164,12 +164,14 @@ files it had to ignore; if a build is missing, check that log first.
 ### What the page shows
 
 - The **version** comes from the release tag.
-- **Stable releases** show a `Latest release · v1.2.3 · 2 hours ago` line.
-  **Pre-release fallback builds** show `v0.1dev · 45 minutes ago` plus an amber
-  **DEV BUILD** badge, so a development build is never presented as stable.
+- Each download row shows the version **after the OS/architecture label and
+  before the format/size**, e.g. `Windows x64  v0.1dev  DEV BUILD  ZIP · 1.21 GB`.
+  A pre-release fallback gets the **DEV BUILD** pill inline and an amber summary
+  dot, so a development build is never presented as stable.
 - **Recency** comes from the upstream release's `published_at` timestamp and is
-  recalculated in the visitor's browser every minute. Hovering the release line
-  under Download shows the exact local release date and time.
+  recalculated in the visitor's browser every minute. The line under Download
+  reads `Released 2 hours ago`; hovering it shows the exact local release date
+  and time.
   Editing a release later does not make it look newly built; publish a new
   release for a new date.
 - Packages are grouped and sorted by OS: **Windows, Linux, macOS** by default.
@@ -197,7 +199,7 @@ files it had to ignore; if a build is missing, check that log first.
 | No published stable release, or the latest was deleted/unpublished | The next sync uses the newest published pre-release if one exists (labelled **DEV BUILD**); otherwise it writes the empty manifest. Existing mirror releases are kept so old download URLs do not break. |
 | One OS is missing in the latest release | Its group is absent and a line names it under **No build in this release**. No hard-coded "Not available yet" claims survive. |
 | Renamed/mistyped asset | It is not shown. Correct the filename by replacing the asset in the release, then run the sync. |
-| Release has no matching assets | The site shows "No player downloads in this release" with the version/date, rather than showing old builds. |
+| Release has no matching assets | The site shows "No player downloads in this release", rather than showing old builds. |
 | Sync/upload/download fails | The workflow fails before committing `releases.json`; the previous working downloads remain live. Re-run it; an unfinished mirror draft is resumed, and published mirrors are immutable-ish (new tag on changed assets). |
 | `GAME_REPO_TOKEN` expires or lacks access | The workflow fails at the repository check and leaves the last good manifest untouched. Renew the secret. |
 | Scheduled workflow was paused after 60 days without repository activity | Re-enable it from the Actions tab and run it manually, or use the optional release-event notifier. |

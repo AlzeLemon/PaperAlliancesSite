@@ -1,15 +1,17 @@
-"""Rebuild the site's high-resolution terrain map from the game's cartography.
+"""Rebuild the site's map assets from the game's Spring 1901 political board.
 
-Source: Assets/Cartography/TerrainColor.jpg in the main game project
-(16,384 x 8,192, NASA Blue Marble/NOAA ETOPO/Natural Earth/1900 basemap).
-The crop is safely inside the valid part of the source and frames Europe from
-Scandinavia through the Mediterranean in 16:9. It is colour-graded toward the
-site's dark candle-lit palette and written as a 3840 x 2160 WebP, a 1920 x 1080
-fallback for narrow screens, and a tiny 480 x 270 placeholder for first paint.
+The source is a 3840 x 2160 rectified capture of the game's CampaignMap: the
+live board at the opening 1901 position, with the seven powers' political
+colours, province labels and starting units, cropped inside the wooden frame
+and perspective-corrected. The grade softly calms the palette toward the site's
+candle-lit look and writes three WebPs:
+
+    assets/img/map-1901.webp       3840 x 2160  desktop / zoomed map
+    assets/img/map-1901-1920.webp  1920 x 1080  narrow-screen srcset candidate
+    assets/img/map-1901-blur.webp   480 x 270   first-paint placeholder
 
 Usage (from anywhere):
-    python scripts/build_map.py
-    python scripts/build_map.py --source "D:/other/TerrainColor.jpg"
+    python scripts/build_map.py --source "path/to/political-rectified-3840.png"
 """
 from __future__ import annotations
 
@@ -20,27 +22,21 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-Image.MAX_IMAGE_PIXELS = None
-
 ROOT = Path(__file__).resolve().parents[1]
 IMG = ROOT / "assets" / "img"
-DEFAULT_SOURCE = ROOT.parent / "DiplomacyGame" / "Assets" / "Cartography" / "TerrainColor.jpg"
-
-# (left, top, right, bottom) in TerrainColor.jpg. Avoids the invalid pixels at
-# the far right of the global source while keeping all of Europe in frame.
-SOURCE_CROP = (600, 270, 14200, 7920)
+DEFAULT_SOURCE = ROOT.parent / "DiplomacyGame" / "Build" / "SitePoliticalMap" / "political-rectified-3840.png"
 LARGE = (3840, 2160)
 SMALL = (1920, 1080)
 PLACEHOLDER = (480, 270)
 
 
 def grade(rgb: Image.Image) -> Image.Image:
-    """Calm the satellite colour and cool the shadows toward the site palette."""
+    """Calm saturation slightly, cool the highlights and deepen the shadows."""
     arr = np.asarray(rgb, dtype=np.float32) / 255.0
     lum = (arr[..., 0] * 0.2126 + arr[..., 1] * 0.7152 + arr[..., 2] * 0.0722)[..., None]
-    arr = lum + (arr - lum) * 0.86
-    arr = arr * np.array([0.92, 0.95, 0.96], dtype=np.float32)
-    arr = np.clip((arr - 0.018) * 1.035, 0.0, 1.0)
+    arr = lum + (arr - lum) * 0.90
+    arr = arr * np.array([0.94, 0.96, 0.97], dtype=np.float32)
+    arr = np.clip((arr - 0.012) * 1.025, 0.0, 1.0)
     return Image.fromarray((arr * 255).astype(np.uint8), "RGB")
 
 
@@ -49,16 +45,17 @@ def main() -> int:
     parser.add_argument("--source", type=Path, default=DEFAULT_SOURCE)
     args = parser.parse_args()
     if not args.source.is_file():
-        print(f"ERROR: source map not found: {args.source}", file=sys.stderr)
-        print("Pass --source pointing at the game's Assets/Cartography/TerrainColor.jpg", file=sys.stderr)
+        print(f"ERROR: rectified political map not found: {args.source}", file=sys.stderr)
+        print("Pass --source pointing at the 3840 x 2160 rectified political board capture.", file=sys.stderr)
         return 1
 
     IMG.mkdir(parents=True, exist_ok=True)
     with Image.open(args.source) as source:
-        if source.width < SOURCE_CROP[2] or source.height < SOURCE_CROP[3]:
-            print(f"ERROR: source is {source.size}, expected at least {SOURCE_CROP[2]}x{SOURCE_CROP[3]}", file=sys.stderr)
-            return 1
-        board = grade(source.crop(SOURCE_CROP).resize(LARGE, Image.Resampling.LANCZOS))
+        board = source.convert("RGB")
+        if board.size != LARGE:
+            print(f"Resizing {board.size} source to {LARGE}")
+            board = board.resize(LARGE, Image.Resampling.LANCZOS)
+        board = grade(board)
 
     large = IMG / "map-1901.webp"
     small = IMG / "map-1901-1920.webp"

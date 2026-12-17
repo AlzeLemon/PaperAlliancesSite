@@ -437,14 +437,12 @@ try {
         optionsInert: options.inert,
         optionsAriaHidden: options.getAttribute('aria-hidden'),
         summaryState: document.querySelector('[data-release-summary]').dataset.state,
-        summary: (() => {
-          const b = document.querySelector('[data-release-badge]');
-          return (document.querySelector('[data-release-summary-text]').textContent.trim() + (b && !b.hidden ? ' ' + b.textContent.trim() : '')).replace(/\\s+/g, ' ').trim();
-        })(),
+        summary: document.querySelector('[data-release-summary-text]').textContent.replace(/\\s+/g, ' ').trim(),
         summaryChannel: document.querySelector('[data-release-summary]').dataset.channel || '',
-        summaryBadge: (() => { const b = document.querySelector('[data-release-badge]'); return b && !b.hidden ? b.textContent.trim() : ''; })(),
         groups: Array.from(options.querySelectorAll('.os-group')).map(g => g.getAttribute('data-os')),
         labels: Array.from(options.querySelectorAll('[data-download-link] .ui-button__label')).map(e => e.textContent),
+        versions: Array.from(options.querySelectorAll('[data-download-version]')).map(e => e.textContent.trim()),
+        devBadges: Array.from(options.querySelectorAll('[data-download-dev]')).map(e => e.textContent.trim()),
         metas: Array.from(options.querySelectorAll('[data-download-link] .ui-button__meta')).map(e => e.textContent),
         hrefs: Array.from(options.querySelectorAll('[data-download-link]')).map(e => e.getAttribute('href')),
         ariaLabels: Array.from(options.querySelectorAll('[data-download-link]')).map(e => e.getAttribute('aria-label')),
@@ -481,11 +479,15 @@ try {
         data[sel] = measure(el);
       }
       const h1 = document.querySelector('.wordmark');
-      const heroRect = document.querySelector('.hero').getBoundingClientRect();
-      const spans = Array.from(h1.querySelectorAll('span')).map(el => {
-        const r = el.getBoundingClientRect();
-        return { text: el.textContent, top: +r.top.toFixed(1), left: +r.left.toFixed(1), right: +r.right.toFixed(1), bottom: +r.bottom.toFixed(1), width: +r.width.toFixed(1), height: +r.height.toFixed(1) };
-      });
+      const range = document.createRange();
+      range.selectNodeContents(h1);
+      const textRects = Array.from(range.getClientRects()).filter(r => r.width > 0).map(r => ({
+        top: +r.top.toFixed(1), left: +r.left.toFixed(1), right: +r.right.toFixed(1), bottom: +r.bottom.toFixed(1),
+        width: +r.width.toFixed(1), height: +r.height.toFixed(1)
+      }));
+      const textLeft = Math.min(...textRects.map(r => r.left));
+      const textRight = Math.max(...textRects.map(r => r.right));
+      const textCenter = (textLeft + textRight) / 2;
       const pic = document.querySelector('.scene__map-picture');
       const transform = getComputedStyle(pic).transform;
       let scale = 1;
@@ -501,13 +503,16 @@ try {
         rects: data,
         title: {
           text: h1.innerText.replace(/\\s+/g, ' ').trim(),
-          lineCount: new Set(spans.map(r => Math.round(r.top))).size,
+          lineCount: new Set(textRects.map(r => Math.round(r.top))).size,
           whiteSpace: getComputedStyle(h1).whiteSpace,
-          spans,
-          fitsHero: spans.every(r => r.left >= heroRect.left - 1 && r.right <= heroRect.right + 1),
-          insideViewport: spans.every(r => r.left >= -1 && r.right <= vw + 1),
+          textRects,
+          textLeft: +textLeft.toFixed(1),
+          textRight: +textRight.toFixed(1),
+          textCenter: +textCenter.toFixed(1),
+          centered: Math.abs(textCenter - vw / 2) <= 1.5,
+          insideViewport: textRects.every(r => r.left >= -1 && r.right <= vw + 1),
           fontSize: getComputedStyle(h1).fontSize,
-          width: +h1.getBoundingClientRect().width.toFixed(1)
+          width: +(textRight - textLeft).toFixed(1)
         },
         map: {
           scale: +scale.toFixed(4),
@@ -535,6 +540,7 @@ try {
     '.eyebrow',
     '.wordmark',
     '.hero__tagline',
+    '.download-menu',
     '#download-toggle',
     '[data-release-summary]',
     '#platform-options',
@@ -552,15 +558,17 @@ try {
     const { width, height } = info.viewport;
     for (const selector of COMPOSITION_SELECTORS) assert.ok(info.rects[selector], `${label}: missing ${selector}`);
     assert.equal(info.title.text, 'PAPER ALLIANCES', `${label}: title text`);
-    assert.equal(info.title.lineCount, 2, `${label}: title should be two lines`);
-    assert.ok(info.title.fitsHero, `${label}: a title line escapes the hero column`);
+    assert.equal(info.title.lineCount, 1, `${label}: Paper Alliances must stay on one line`);
+    assert.ok(info.title.centered, `${label}: Paper Alliances must stay centred`);
     assert.ok(info.title.insideViewport, `${label}: title is clipped horizontally`);
     assert.equal(info.phaseBar.text, 'Spring 1901', `${label}: top bar should contain only the phase`);
     assert.equal(info.phaseBar.position, 'fixed', `${label}: phase bar should be fixed`);
     assert.equal(info.scrollWidth, width, `${label}: document width changed`);
     const bar = info.rects['.phase-bar'];
     assert.ok(bar.top <= 0.5 && bar.bottom >= 50, `${label}: top bar is not anchored`);
-    assert.ok(!overlaps(info.rects['.hero'], info.rects['.message-board']), `${label}: hero overlaps the message board`);
+    for (const selector of ['.eyebrow', '.wordmark', '.hero__tagline', '.download-menu']) {
+      assert.ok(!overlaps(info.rects[selector], info.rects['.message-board']), `${label}: ${selector} overlaps the message board`);
+    }
     if (menu.open) assert.ok(info.rects['#platform-options'].height > 20, `${label}: options did not expand`);
     else assert.ok(info.rects['#platform-options'].height < 1, `${label}: collapsed list still has height`);
 
@@ -570,10 +578,12 @@ try {
       const board = info.rects['.message-board'];
       const cta = info.rects['.itch-cta'];
       const credits = info.rects['.credits-trigger'];
-      assert.ok(hero.left < width * 0.15, `${label}: hero is not on the left`);
+      assert.ok(Math.abs(hero.cx - width / 2) <= 1.5, `${label}: hero is not centred on desktop`);
       assert.ok(board.left > width * 0.55, `${label}: message board is not on the right`);
-      assert.ok(board.right <= width - 16, `${label}: message board overflows right edge`);
+      const rightGap = width - board.right;
+      assert.ok(rightGap >= 0 && rightGap <= 16, `${label}: message board should hug the right edge (gap ${rightGap})`);
       assert.ok(board.top >= bar.bottom, `${label}: message board collides with top bar`);
+      assert.ok(board.bottom <= cta.top + 1, `${label}: message board overlaps the bottom-right plaque`);
       assert.ok(cta.right <= width && cta.bottom <= height, `${label}: itch plaque leaves the viewport`);
       assert.ok(credits.left < width * 0.1, `${label}: credits should sit bottom-left`);
       assert.ok(cta.left > credits.right + 10, `${label}: bottom controls overlap`);
@@ -615,15 +625,16 @@ try {
   results.checks.desktopInitial = await cdp.eval(`(() => {
     const css = (sel, pseudo) => getComputedStyle(document.querySelector(sel), pseudo || null);
     const h1 = document.querySelector('.wordmark');
-    const spans = Array.from(h1.querySelectorAll('span'));
+    const range = document.createRange();
+    range.selectNodeContents(h1);
+    const titleLines = new Set(Array.from(range.getClientRects()).filter(r => r.width > 0).map(r => Math.round(r.top))).size;
     const mapImage = document.querySelector('.scene__map-image');
     const itch = document.querySelector('.itch-cta');
     const itchImages = Array.from(itch.querySelectorAll('img'));
     return {
       title: document.title,
       h1: h1.innerText.replace(/\\s+/g, ' ').trim(),
-      titleSpanCount: spans.length,
-      titleLineCount: new Set(spans.map(s => Math.round(s.getBoundingClientRect().top))).size,
+      titleLineCount: titleLines,
       titleWhiteSpace: css('.wordmark').whiteSpace,
       fonts: {
         cinzel: document.fonts.check('700 16px "Cinzel"'),
@@ -650,6 +661,8 @@ try {
         target: itch.getAttribute('target'),
         rel: itch.getAttribute('rel'),
         ariaLabel: itch.getAttribute('aria-label'),
+        visibleText: itch.innerText.replace(/\\s+/g, ' ').trim(),
+        hasKickerElement: !!itch.querySelector('.itch-cta__kicker'),
         imagesLoaded: itchImages.every(img => img.complete && img.naturalWidth > 0),
         imageCount: itchImages.length
       },
@@ -663,15 +676,10 @@ try {
       idleAnimationsBeforeOpen: document.getAnimations().filter(a => a.playState === 'running').length,
       summaryState: document.querySelector('[data-release-summary]').dataset.state,
       summaryChannel: document.querySelector('[data-release-summary]').dataset.channel,
-      summaryBadgeHidden: document.querySelector('[data-release-badge]').hidden,
-      summaryText: (() => {
-        const b = document.querySelector('[data-release-badge]');
-        return (document.querySelector('[data-release-summary-text]').textContent.trim() + (b && !b.hidden ? ' ' + b.textContent.trim() : '')).replace(/\\s+/g, ' ').trim();
-      })()
+      summaryText: document.querySelector('[data-release-summary-text]').textContent.replace(/\\s+/g, ' ').trim()
     };
   })()`);
-  assert.equal(results.checks.desktopInitial.titleSpanCount, 2);
-  assert.equal(results.checks.desktopInitial.titleLineCount, 2);
+  assert.equal(results.checks.desktopInitial.titleLineCount, 1);
   assert.equal(results.checks.desktopInitial.h1, 'PAPER ALLIANCES');
   assert.ok(results.checks.desktopInitial.fonts.cinzel);
   assert.ok(results.checks.desktopInitial.fonts.barlow);
@@ -688,6 +696,8 @@ try {
   assert.equal(results.checks.desktopInitial.itch.href, 'https://alzelemon.itch.io/');
   assert.equal(results.checks.desktopInitial.itch.target, '_blank');
   assert.equal(results.checks.desktopInitial.itch.rel, 'noopener noreferrer');
+  assert.ok(!/ALZELEMON ON/i.test(results.checks.desktopInitial.itch.visibleText));
+  assert.equal(results.checks.desktopInitial.itch.hasKickerElement, false);
   assert.equal(results.checks.desktopInitial.itch.imagesLoaded, true);
   assert.equal(results.checks.desktopInitial.itch.imageCount, 2);
   assert.equal(results.checks.desktopInitial.hasStaticDownloadHref, false);
@@ -695,8 +705,7 @@ try {
   assert.deepEqual(results.checks.desktopInitial.duplicateIds, []);
   assert.equal(results.checks.desktopInitial.summaryState, 'ready');
   assert.equal(results.checks.desktopInitial.summaryChannel, 'release');
-  assert.equal(results.checks.desktopInitial.summaryBadgeHidden, true);
-  assert.match(results.checks.desktopInitial.summaryText, /Latest release · v1\.2\.3 · 2 hours ago/);
+  assert.equal(results.checks.desktopInitial.summaryText, 'Released 2 hours ago');
   await checkComposition('desktop-closed', { desktop: true });
   await shot('desktop-closed.png');
 
@@ -739,6 +748,8 @@ try {
   results.checks.menuOpen = await menuState();
   assert.deepEqual(results.checks.menuOpen.groups, ['windows', 'linux', 'macos']);
   assert.deepEqual(results.checks.menuOpen.labels, ['Windows x64', 'Linux x64', 'macOS Universal']);
+  assert.deepEqual(results.checks.menuOpen.versions, ['v1.2.3', 'v1.2.3', 'v1.2.3']);
+  assert.deepEqual(results.checks.menuOpen.devBadges, []);
   assert.deepEqual(results.checks.menuOpen.metas, ['ZIP · 1.23 GB', 'TAR.GZ · 1 GB', 'DMG · 1.1 GB']);
   assert.deepEqual(results.checks.menuOpen.recommended, ['windows']);
   assert.deepEqual(results.checks.menuOpen.badges, ['Your device']);
@@ -810,7 +821,7 @@ try {
   // Click outside closes; clicking the trigger again closes too.
   await clickSelector('#download-toggle');
   await waitForMenu(true);
-  await clickPoint(900, 600);
+  await clickPoint(1000, 700);
   await waitForMenu(false);
   assert.equal((await menuState()).open, false);
 
@@ -928,7 +939,7 @@ try {
   await waitForMenu(true);
   results.checks.noDownloadsState = await menuState();
   assert.equal(results.checks.noDownloadsState.summaryState, 'ready');
-  assert.match(results.checks.noDownloadsState.summary, /v1\.4\.0/);
+  assert.equal(results.checks.noDownloadsState.summary, 'Released 2 hours ago');
   assert.equal(results.checks.noDownloadsState.stateTitle, 'No player downloads in this release');
   assert.equal(results.checks.noDownloadsState.groups.length, 0);
   await shot('desktop-no-downloads.png');
@@ -978,10 +989,11 @@ try {
   results.checks.devBuildState = await menuState();
   assert.equal(results.checks.devBuildState.summaryState, 'ready');
   assert.equal(results.checks.devBuildState.summaryChannel, 'dev');
-  assert.equal(results.checks.devBuildState.summaryBadge, 'Dev build');
-  assert.match(results.checks.devBuildState.summary, /^v0\.1dev · 2 hours ago\s+Dev build$/);
+  assert.equal(results.checks.devBuildState.summary, 'Released 2 hours ago');
   assert.deepEqual(results.checks.devBuildState.groups, ['windows']);
   assert.deepEqual(results.checks.devBuildState.labels, ['Windows x64']);
+  assert.deepEqual(results.checks.devBuildState.versions, ['v0.1dev']);
+  assert.deepEqual(results.checks.devBuildState.devBadges, ['Dev build']);
   assert.deepEqual(results.checks.devBuildState.metas, ['ZIP · 1.21 GB']);
   assert.deepEqual(results.checks.devBuildState.badges, ['Your device']);
   assert.equal(results.checks.devBuildState.hrefs.length, 1);
@@ -992,6 +1004,33 @@ try {
   await shot('desktop-dev-build.png');
   await clickSelector('#download-toggle');
   await waitForMenu(false);
+
+  // The inline version + dev badge must also fit at the tightest phone width.
+  for (const [vw, vh, name] of [[390, 844, 'mobile-dev'], [320, 568, 'tiny-dev']]) {
+    await viewport(vw, vh, true);
+    await load();
+    await clickSelector('#download-toggle');
+    await waitForMenu(true);
+    const smallDev = await menuState();
+    assert.deepEqual(smallDev.versions, ['v0.1dev']);
+    assert.deepEqual(smallDev.devBadges, ['Dev build']);
+    const row = await cdp.eval(`(() => {
+      const link = document.querySelector('[data-download-link]');
+      const r = (sel) => { const b = link.querySelector(sel).getBoundingClientRect(); return { left: +b.left.toFixed(1), right: +b.right.toFixed(1), top: +b.top.toFixed(1), bottom: +b.bottom.toFixed(1) }; };
+      const b = link.getBoundingClientRect();
+      return { button: { left: +b.left.toFixed(1), right: +b.right.toFixed(1) }, label: r('.ui-button__label'), version: r('.ui-button__version'), meta: r('.ui-button__meta'), arrow: r('.ui-button__arrow'), scrollWidth: link.scrollWidth, clientWidth: link.clientWidth };
+    })()`);
+    results.checks[`${name}InlineFit`] = row;
+    assert.ok(row.label.right <= row.version.left + 1, `${name}: version is not after Windows x64`);
+    assert.ok(row.version.right <= row.meta.left + 1, `${name}: version is not before ZIP/size meta`);
+    assert.ok(row.meta.right <= row.arrow.left + 1, `${name}: size meta is not before the arrow`);
+    assert.ok(row.label.left >= row.button.left && row.arrow.right <= row.button.right, `${name}: download row overflows its button`);
+    assert.ok(row.scrollWidth <= row.clientWidth + 1, `${name}: download row has horizontal overflow`);
+    await shot(`${name}.png`);
+    await clickSelector('#download-toggle');
+    await waitForMenu(false);
+  }
+  await viewport(1440, 900, false);
 
   console.log('→ OS detection and ordering');
   await resetControl();

@@ -23,7 +23,6 @@
   var options = document.querySelector('[data-platform-options]');
   var summary = document.querySelector('[data-release-summary]');
   var summaryText = document.querySelector('[data-release-summary-text]');
-  var summaryBadge = document.querySelector('[data-release-badge]');
   var stateBox = document.querySelector('[data-release-state]');
   var groupsBox = document.querySelector('[data-release-groups]');
 
@@ -269,13 +268,12 @@
     if (!manifest || manifest.status === 'empty') {
       return { state: 'empty', channel: 'neutral', text: 'No release published yet' };
     }
-    var version = versionLabel(manifest.version);
     var age = recency(manifest.publishedAt, now);
     var isDev = manifest.prerelease === true;
     return {
       state: 'ready',
       channel: isDev ? 'dev' : 'release',
-      text: (isDev ? '' : 'Latest release · ') + version + (age ? ' · ' + age : ''),
+      text: 'Released ' + (age || 'recently'),
       title: (isDev ? 'Published ' : 'Released ') + exactDate(manifest.publishedAt)
     };
   }
@@ -286,7 +284,6 @@
     summary.dataset.state = copy.state;
     summary.dataset.channel = copy.channel || 'release';
     summaryText.textContent = copy.text;
-    if (summaryBadge) summaryBadge.hidden = copy.channel !== 'dev';
     if (copy.title) summary.title = copy.title;
     else summary.removeAttribute('title');
   }
@@ -296,7 +293,6 @@
     summary.dataset.state = phase;
     summary.dataset.channel = 'neutral';
     summaryText.textContent = message;
-    if (summaryBadge) summaryBadge.hidden = true;
     summary.removeAttribute('title');
   }
 
@@ -433,6 +429,17 @@
 
     var label = node('span', 'ui-button__label', OS_META[download.os].label + ' ' + archLabel(download.arch));
     link.appendChild(label);
+
+    var versionWrap = node('span', 'ui-button__version');
+    var version = node('span', 'ui-button__version-text', versionLabel(manifest.version));
+    version.setAttribute('data-download-version', '');
+    versionWrap.appendChild(version);
+    if (manifest.prerelease) {
+      var dev = node('span', 'ui-button__dev', 'Dev build');
+      dev.setAttribute('data-download-dev', '');
+      versionWrap.appendChild(dev);
+    }
+    link.appendChild(versionWrap);
 
     var meta = node(
       'span',

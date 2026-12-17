@@ -332,26 +332,23 @@ p {
 .stage {
   position: relative;
   z-index: 2;
-  display: grid;
-  grid-template-columns: minmax(0, 510px) minmax(0, 1fr);
-  column-gap: clamp(24px, 4.5vw, 84px);
-  align-items: start;
   width: 100%;
   max-width: 1800px;
   min-height: 100vh;
   min-height: 100dvh;
   margin: 0 auto;
-  padding: calc(var(--topbar-h) + clamp(24px, 4.5vh, 48px)) var(--gutter) clamp(92px, 11vh, 124px);
+  padding: calc(var(--topbar-h) + clamp(18px, 3.2vh, 32px)) var(--gutter) clamp(92px, 11vh, 124px);
 }
 
 .hero {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  align-items: center;
   width: 100%;
-  max-width: 510px;
-  padding-top: clamp(0px, 2.4vh, 26px);
-  text-align: left;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding-top: clamp(0px, 1.4vh, 14px);
+  text-align: center;
 }
 
 .eyebrow {
@@ -376,6 +373,14 @@ p {
   background: linear-gradient(90deg, rgba(231, 189, 124, 0.06), rgba(231, 189, 124, 0.76));
 }
 
+.eyebrow::after {
+  content: "";
+  flex-shrink: 0;
+  width: clamp(24px, 3vw, 44px);
+  height: 1px;
+  background: linear-gradient(90deg, rgba(231, 189, 124, 0.76), rgba(231, 189, 124, 0.06));
+}
+
 .eyebrow__mark {
   flex-shrink: 0;
   width: 30px;
@@ -383,20 +388,18 @@ p {
   filter: drop-shadow(0 4px 9px rgba(0, 0, 0, 0.55));
 }
 
+/* KEEP CENTRED ON ONE LINE: the wordmark must stay centred and must never wrap. */
 .wordmark {
-  margin: clamp(18px, 2.6vh, 27px) 0 0;
+  margin: clamp(16px, 2.4vh, 26px) 0 0;
   color: #fff2da;
   font-family: var(--font-display);
-  font-size: clamp(2.95rem, 5vw, 5.25rem);
+  font-size: clamp(1.65rem, 8.6vw, 6.6rem);
   font-weight: 700;
   letter-spacing: 0.012em;
-  line-height: 0.94;
+  line-height: 1;
+  text-align: center;
   text-transform: uppercase;
   text-shadow: 0 2px 2px rgba(0, 0, 0, 0.56), 0 10px 34px rgba(0, 0, 0, 0.6);
-}
-
-.wordmark span {
-  display: block;
   white-space: nowrap;
 }
 
@@ -408,7 +411,7 @@ p {
   letter-spacing: 0.012em;
   line-height: 1.5;
   text-shadow: 0 1px 12px rgba(0, 0, 0, 0.76);
-  text-wrap: pretty;
+  text-wrap: balance;
 }
 
 /* -------------------------------------------------------------------------- *
@@ -416,6 +419,7 @@ p {
  * -------------------------------------------------------------------------- */
 .download-menu {
   width: min(100%, 388px);
+  margin-inline: auto;
 }
 
 .ui-button {
@@ -460,6 +464,38 @@ p {
   height: 20px;
   margin-left: auto;
   transition: transform 0.3s var(--ease);
+}
+
+.ui-button__version {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 5px;
+  margin-right: 8px;
+  color: rgba(245, 236, 217, 0.82);
+  font-family: var(--font-ui);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  line-height: 1;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.ui-button__version-text {
+  color: var(--gold-bright);
+}
+
+.ui-button__dev {
+  padding: 2px 5px;
+  border: 1px solid rgba(245, 181, 106, 0.58);
+  border-radius: 2px;
+  background: rgba(122, 48, 33, 0.56);
+  color: #ffe3b0;
+  font-size: 8px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  line-height: 1.2;
 }
 
 .ui-button__meta {
@@ -516,10 +552,11 @@ p {
   outline-offset: 3px;
 }
 
-/* Release version + recency line, always visible under Download. */
+/* Release recency line, always visible under Download. Version/dev status lives on each download row. */
 .release-stamp {
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 7px;
   width: 100%;
   margin-top: 10px;
@@ -530,7 +567,7 @@ p {
   font-weight: 600;
   letter-spacing: 0.14em;
   line-height: 1.5;
-  text-align: left;
+  text-align: center;
   text-shadow: 0 1px 9px rgba(0, 0, 0, 0.76);
   text-transform: uppercase;
   white-space: nowrap;
@@ -572,26 +609,6 @@ p {
 .release-stamp[data-channel="dev"] .release-stamp__dot {
   background: #f3ae5b;
   box-shadow: 0 0 0 3px rgba(243, 174, 91, 0.16);
-}
-
-.release-stamp__badge {
-  flex-shrink: 0;
-  margin-left: 2px;
-  padding: 2px 6px;
-  border: 1px solid rgba(245, 181, 106, 0.6);
-  border-radius: 2px;
-  background: rgba(122, 48, 33, 0.56);
-  color: #ffe3b0;
-  font-size: 8px;
-  font-weight: 600;
-  letter-spacing: 0.13em;
-  line-height: 1.2;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-
-.release-stamp__badge[hidden] {
-  display: none;
 }
 
 @keyframes stamp-pulse {
@@ -698,11 +715,13 @@ html:not(.js) .release-stamp {
 }
 
 .ui-button--asset {
+  gap: 0;
   padding: 0 15px 0 17px;
 }
 
 .ui-button--asset .ui-button__label {
   min-width: 0;
+  margin-right: 8px;
 }
 
 .os-group--recommended .ui-button--platform {
@@ -933,11 +952,12 @@ html:not(.js) .release-state--loading {
  * Message board: the game's dark header + letterpaper body
  * -------------------------------------------------------------------------- */
 .message-board {
-  position: relative;
-  justify-self: end;
-  align-self: start;
-  width: min(100%, 340px);
-  margin-top: clamp(0px, 2.4vh, 24px);
+  position: fixed;
+  top: calc(var(--topbar-h) + clamp(215px, 28vh, 270px));
+  right: clamp(5px, 0.7vw, 10px);
+  z-index: 5;
+  width: clamp(300px, 23vw, 340px);
+  margin-top: 0;
   border-radius: 3px;
   box-shadow: 0 24px 56px -20px rgba(0, 0, 0, 0.9), 0 2px 5px rgba(0, 0, 0, 0.46);
 }
@@ -1105,9 +1125,9 @@ html:not(.js) .release-state--loading {
   z-index: 40;
   display: flex;
   align-items: center;
-  gap: 11px;
-  min-width: 242px;
-  height: 62px;
+  gap: 12px;
+  min-width: 0;
+  height: 60px;
   padding: 0 15px 0 16px;
   border: 1px solid rgba(247, 207, 163, 0.58);
   border-radius: 2px;
@@ -1155,26 +1175,13 @@ html:not(.js) .release-state--loading {
 
 .itch-cta__copy {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 4px;
+  align-items: center;
   min-width: 0;
-}
-
-.itch-cta__kicker {
-  color: rgba(255, 240, 212, 0.82);
-  font-family: var(--font-ui);
-  font-size: 8px;
-  font-weight: 600;
-  letter-spacing: 0.17em;
-  line-height: 1;
-  text-transform: uppercase;
-  white-space: nowrap;
 }
 
 .itch-cta__wordmark {
   display: block;
-  width: 92px;
+  width: 96px;
   height: auto;
 }
 
@@ -1392,9 +1399,10 @@ html:not(.js) .release-state--loading {
   }
 
   .stage {
+    display: flex;
     flex: 1 0 auto;
-    grid-template-columns: minmax(0, 1fr);
-    justify-items: center;
+    flex-direction: column;
+    align-items: center;
     row-gap: clamp(22px, 3.5vh, 34px);
     min-height: 0;
     padding-top: calc(var(--topbar-h) + clamp(22px, 4.5vh, 38px));
@@ -1403,21 +1411,9 @@ html:not(.js) .release-state--loading {
 
   .hero {
     align-items: center;
-    max-width: 590px;
+    max-width: 700px;
     padding-top: 0;
     text-align: center;
-  }
-
-  .eyebrow::after {
-    content: "";
-    flex-shrink: 0;
-    width: clamp(24px, 3vw, 44px);
-    height: 1px;
-    background: linear-gradient(90deg, rgba(231, 189, 124, 0.76), rgba(231, 189, 124, 0.06));
-  }
-
-  .wordmark {
-    font-size: clamp(2.8rem, 10.4vw, 5.1rem);
   }
 
   .hero__tagline {
@@ -1429,7 +1425,7 @@ html:not(.js) .release-state--loading {
   }
 
   .release-stamp {
-    justify-content: flex-start;
+    justify-content: center;
   }
 
   .platform-options__inner {
@@ -1437,9 +1433,11 @@ html:not(.js) .release-state--loading {
   }
 
   .message-board {
-    justify-self: center;
+    position: relative;
+    top: auto;
+    right: auto;
     width: min(100%, 440px);
-    margin-top: 0;
+    margin: 0 auto;
     text-align: left;
   }
 
@@ -1500,13 +1498,8 @@ html:not(.js) .release-state--loading {
     height: 26px;
   }
 
-  .wordmark {
-    margin-top: 16px;
-    font-size: clamp(2.6rem, 12vw, 4rem);
-  }
-
   .hero__tagline {
-    margin: 14px 0 22px;
+    margin: 12px 0 20px;
     font-size: 13.5px;
     line-height: 1.45;
   }
@@ -1527,9 +1520,31 @@ html:not(.js) .release-state--loading {
     font-size: 17px;
   }
 
+  .ui-button--asset {
+    padding: 0 10px 0 12px;
+  }
+
+  .ui-button--asset .ui-button__label {
+    margin-right: 6px;
+    font-size: 16px;
+  }
+
+  .ui-button__version {
+    gap: 4px;
+    margin-right: 6px;
+    font-size: 9px;
+    letter-spacing: 0.05em;
+  }
+
+  .ui-button__dev {
+    padding: 2px 4px;
+    font-size: 7.5px;
+    letter-spacing: 0.07em;
+  }
+
   .ui-button__meta {
-    font-size: 9.5px;
-    letter-spacing: 0.1em;
+    font-size: 8.5px;
+    letter-spacing: 0.07em;
   }
 
   .release-stamp {
@@ -1614,11 +1629,6 @@ html:not(.js) .release-state--loading {
     height: 24px;
   }
 
-  .itch-cta__kicker {
-    font-size: 7px;
-    letter-spacing: 0.13em;
-  }
-
   .itch-cta__wordmark {
     width: 78px;
   }
@@ -1661,10 +1671,6 @@ html:not(.js) .release-state--loading {
     padding-bottom: 12px;
   }
 
-  .wordmark {
-    font-size: 2.55rem;
-  }
-
   .hero__tagline {
     font-size: 12.5px;
   }
@@ -1677,9 +1683,28 @@ html:not(.js) .release-state--loading {
     font-size: 16px;
   }
 
-  .ui-button__meta {
+  .ui-button--asset {
+    padding: 0 9px 0 10px;
+  }
+
+  .ui-button--asset .ui-button__label {
+    margin-right: 5px;
+    font-size: 15px;
+  }
+
+  .ui-button__version {
+    margin-right: 5px;
     font-size: 8.5px;
-    letter-spacing: 0.07em;
+  }
+
+  .ui-button__dev {
+    padding: 2px 3px;
+    font-size: 7px;
+  }
+
+  .ui-button__meta {
+    font-size: 8px;
+    letter-spacing: 0.05em;
   }
 
   .message-board__paper {
@@ -1709,6 +1734,14 @@ html:not(.js) .release-state--loading {
 
   .hero {
     padding-top: 0;
+  }
+}
+
+@media (max-height: 700px) and (min-width: 981px) {
+  /* Keep the message board clear of the centred hero and the bottom-right plaque. */
+  .message-board {
+    top: auto;
+    bottom: 92px;
   }
 }
 
