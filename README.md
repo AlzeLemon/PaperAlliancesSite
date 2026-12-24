@@ -14,9 +14,10 @@ python -m http.server 8090
 # → http://127.0.0.1:8090/
 ```
 
-No build step is required. The page reads `releases.json` from this folder. The
-committed manifest starts in the empty state ("No release published yet");
-after the sync workflow has run it contains the mirrored downloads.
+No build step is required. The page reads `releases.json` from this folder.
+The sync workflow replaces that generated manifest whenever the game release
+changes; when no release has been published, it contains the empty state
+("No release published yet").
 
 To exercise every UI state without waiting for a real release:
 
@@ -313,13 +314,16 @@ Serve the repository root as static files. There is no runtime server, database
 or framework. `releases.json` must be deployed alongside `index.html`; `.github`,
 docs, scripts and tests are not required by the static host.
 
-- If you use GitHub Pages from a branch, the workflow's `releases.json` commit
-  redeploys the page. If you use a host that builds on push (Netlify, Vercel,
-  Cloudflare Pages, etc.), connect the repository normally.
+- Production runs on **Cloudflare Pages** at <https://paper-alliances.com/>. The
+  apex domain is canonical. Keep `www.paper-alliances.com` redirected to the apex
+  and enable Cloudflare's **Always Use HTTPS** setting at the zone level; neither
+  is controlled by files in this repository.
+- Any push to `main`, including the workflow's `releases.json` commit, is deployed
+  by Cloudflare Pages. If hosting moves, connect the repository to the new host.
 - A private repository's Releases are only downloadable to signed-in users with
   access. Make `PaperAlliancesSite` public when anonymous downloads are wanted.
-- For social previews, replace the relative `og:image` / `twitter:image` values
-  in `index.html` with absolute URLs once the final domain is known.
+- The canonical, Open Graph and Twitter image URLs in `index.html` use the
+  production domain. Update them together if the site moves to another domain.
 - Update the fixed `https://github.com/AlzeLemon/PaperAlliancesSite/releases`
   fallback links in `script.js` / `index.html` if the website repository is ever
   renamed.
