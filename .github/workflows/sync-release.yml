@@ -7,6 +7,12 @@ on:
     # workflow immediately instead (see docs/game-repo-release-notify.yml).
     - cron: "17 */6 * * *"
   workflow_dispatch:
+    inputs:
+      force:
+        description: "Force a sync and redeploy even when the latest release looks unchanged"
+        required: false
+        default: false
+        type: boolean
   repository_dispatch:
     types: [game-release]
 
@@ -39,13 +45,20 @@ jobs:
         run: node scripts/sync_release.mjs
 
       - name: Commit the manifest when it changed
+        env:
+          FORCE_SYNC: ${{ inputs.force }}
         run: |
-          if git diff --quiet -- releases.json; then
-            echo "The latest release has not changed; nothing to commit."
-            exit 0
-          fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add releases.json
-          git commit -m "chore: sync latest game release"
+          if git diff --quiet -- releases.json; then
+            if [ "${FORCE_SYNC}" != "true" ]; then
+              echo "The latest release has not changed; nothing to commit."
+              exit 0
+            fi
+            echo "Force sync requested; creating an empty commit to trigger a site redeploy."
+            git commit --allow-empty -m "chore: force sync latest game release"
+          else
+            git add releases.json
+            git commit -m "chore: sync latest game release"
+          fi
           git push

@@ -62,7 +62,8 @@ GitHub Release download URLs in the visitor's browser
 - **No generated-at timestamp** is written, so an unchanged release produces no
   commit churn and an unchanged re-run does not re-upload a 1.3 GB package.
 - **Scheduling is cost-aware.** The site workflow has a four-times-a-day
-  safety-net check, a manual Run workflow button, and a `repository_dispatch`
+  safety-net check, a manual Run workflow button with a **Force** option that
+  redeploys even when the manifest is unchanged, and a `repository_dispatch`
   trigger. The optional bridge in
   [`docs/game-repo-release-notify.yml`](docs/game-repo-release-notify.yml)
   asks the site to sync as soon as a release is published.
@@ -80,7 +81,8 @@ Full setup, asset naming rules and edge-case behavior:
    Unsupported suffixes, server packages and checksum files are ignored.
 3. Publish it as a stable release (not a draft, pre-release unchecked).
 4. Let the optional release-event workflow start the sync, run
-   **Actions → Sync latest game release** in `PaperAlliancesSite`, or wait for
+   **Actions → Sync latest game release** in `PaperAlliancesSite` (tick
+   **Force** to redeploy even when `releases.json` is unchanged), or wait for
    the scheduled check.
 
 **Dev builds:** a pre-release is used only while the game repository has no

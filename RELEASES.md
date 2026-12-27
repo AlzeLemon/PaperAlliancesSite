@@ -90,6 +90,11 @@ published, edited, unpublished or deleted. It does not react to asset uploads
 made after publishing, so upload assets first; otherwise run the site sync by
 hand.
 
+To pull the latest release right now, run **Sync latest game release → Run
+workflow** on `main`. Tick **Force a sync and redeploy even when the latest
+release looks unchanged** to create an empty sync commit when `releases.json`
+is already current; this gives the hosting/CDN a fresh deploy to pick up.
+
 ---
 
 ## Publishing a build
@@ -117,7 +122,8 @@ manages the mirror.
    are no longer shown.
 7. Click **Publish release**. With the optional notifier, the site sync starts
    within seconds. Otherwise open `PaperAlliancesSite` → **Actions → Sync latest
-   game release → Run workflow** on `main`, or wait for the six-hourly check.
+   game release → Run workflow** on `main` (tick **Force** if you want to force
+   a redeploy), or wait for the six-hourly check.
 
 ### Asset naming convention
 
