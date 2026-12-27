@@ -183,15 +183,33 @@ public if anonymous visitors should be able to download.
   on” caption. It currently points to
   `https://alzelemon.itch.io/`; replace the `href` in `index.html` with the
   dedicated Paper Alliances page when that page exists.
-- **Footer controls:** a small **Credits** button takes the game's bottom-left
-  control slot on desktop; the itch plaque takes the bottom-right slot. On
-  stacked layouts they become a two-item footer row after the message board.
+- **Footer controls:** small **Credits** and **Privacy** controls take the
+  game's bottom-left control slot on desktop; the itch plaque takes the
+  bottom-right slot. On stacked layouts they share a footer row after the
+  message board.
 - **Type:** the game's bundled Cinzel Bold, Barlow Regular, Barlow Semi
   Condensed SemiBold and Crimson Text Regular (all SIL OFL; licence files in
   `assets/fonts/`).
 - **Credits:** the dialog now credits the campaign cartography, the campaign
   interface, the itch.io logo, the adjudicator, typefaces and dynamic builds.
   The old hard-coded "Windows only / does not exist yet" claim is gone.
+
+### Privacy policy
+
+- A dedicated [privacy.html](privacy.html) page explains the site's data
+  practices in a letterpaper legal document that matches the campaign style.
+  It is linked as **Privacy** beside **Credits** in the landing-page footer,
+  and its back link returns to the game page.
+- The policy covers the website only. It explains that the site has no
+  accounts, forms, newsletter, analytics, advertising or tracking code of its
+  own, and that its code sets no cookies or browser storage. It also covers
+  request data handled by Cloudflare, direct GitHub download links, the
+  external itch.io link, retention and security, privacy rights, children's
+  privacy, changes and contact channels.
+- The page is HTML and CSS only (no JavaScript). It makes no third-party
+  requests while reading; Cloudflare, GitHub and itch.io links are followed
+  only when a visitor chooses them. The visible "Last updated" date records
+  the policy revision.
 
 On desktop (tested 1440 × 900, 1920 × 1080, 1366 × 768, 1280 × 720 and 1024 × 768) the hero is centred
 horizontally and vertically, the message board hugs the lower-right edge, and the full HUD, top bar, footer
@@ -207,8 +225,9 @@ overflow, clipped titles, overlapping HUD items or a covered Download button.
 
 | Path | Purpose |
 | --- | --- |
-| `index.html` | Campaign-board scene: responsive 4K map, phase top bar, hero, Download menu, message board, itch.io plaque, credits trigger, dialog, icon sprite and metadata. |
-| `styles.css` | Map layer and zoom, dark room lighting, fixed phase bar, letterpaper message board, wax-red plaques, responsive stacked layout, Download reveal, release states and dialog. |
+| `index.html` | Campaign-board scene: responsive 4K map, phase top bar, hero, Download menu, message board, footer links, itch.io plaque, credits dialog, icon sprite and metadata. |
+| `privacy.html` | Standalone privacy policy page: scope, data practices, third-party services, rights, contact and back link, with no script dependency. |
+| `styles.css` | Map layer and zoom, dark room lighting, fixed phase bar, letterpaper message board and policy document, wax-red plaques, responsive stacked layout, Download reveal, release states and dialog. |
 | `script.js` | Reads and validates `releases.json`; formats version/recency/size; detects visitor OS; renders grouped downloads; toggles the map-zoom class with the menu; loading/retry/error handling; keyboard, credits and menu state. |
 | `releases.json` | Generated manifest read by the page. Committed as `status: "empty"` until the first sync. |
 | `.github/workflows/sync-release.yml` | Scheduled/manual/dispatch workflow: mirror latest stable game release (or newest pre-release while no stable exists), update manifest. |
@@ -280,6 +299,10 @@ The browser check starts its own temporary server on a random local port, swaps
 - Missing-OS notice, no-downloads release, no-release manifest, invalid schema,
   slow loading, HTTP 500 + Try again recovery, credits modal and updated build
   copy.
+- Privacy link in the footer, and the privacy page at desktop, mobile and tiny
+  phone widths: headings, revision date, official policy links, back link,
+  no horizontal overflow or clipped text, local fonts and map, zero scripts,
+  and zero third-party requests.
 - Many-asset manifest: six packages overflow the inner list and the wheel
   scrolls that list while `window.scrollY` stays 0.
 - Layouts at 1440 × 900, 1920 × 1080, 1366 × 768, 1280 × 720, 1024 × 768, 390 × 844, 360 × 640,
@@ -311,8 +334,9 @@ node scripts/sync_release.mjs
 ## Deploying
 
 Serve the repository root as static files. There is no runtime server, database
-or framework. `releases.json` must be deployed alongside `index.html`; `.github`,
-docs, scripts and tests are not required by the static host.
+or framework. `releases.json` and `privacy.html` must be deployed alongside
+`index.html`; `.github`, docs, scripts and tests are not required by the static
+host.
 
 - Production runs on **Cloudflare Pages** at <https://paper-alliances.com/>. The
   apex domain is canonical. Keep `www.paper-alliances.com` redirected to the apex

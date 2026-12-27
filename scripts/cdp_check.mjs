@@ -356,9 +356,9 @@ try {
     });
   }
 
-  async function load({ waitForSummary = true } = {}) {
+  async function load({ waitForSummary = true, pathname = '' } = {}) {
     const loaded = cdp.once('Page.loadEventFired');
-    await cdp.send('Page.navigate', { url: SITE_URL });
+    await cdp.send('Page.navigate', { url: `${SITE_URL}${pathname}` });
     await loaded;
     await cdp.eval('document.fonts.ready.then(() => true)', true);
     await waitFor(cdp, `(() => { const img = document.querySelector('.scene__map-image'); return !!(img && img.complete && img.naturalWidth > 0); })()`);
@@ -556,6 +556,7 @@ try {
     '.scene-footer',
     '.itch-cta',
     '.credits-trigger',
+    '.privacy-link',
   ];
 
   async function checkComposition(label, options = {}) {
@@ -586,6 +587,7 @@ try {
       const board = info.rects['.message-board'];
       const cta = info.rects['.itch-cta'];
       const credits = info.rects['.credits-trigger'];
+      const privacy = info.rects['.privacy-link'];
       assert.ok(Math.abs(hero.cx - width / 2) <= 1.5, `${label}: hero is not centred on desktop`);
       if (!allowPageScroll) {
         assert.ok(Math.abs(hero.cy - height / 2) <= 1.5, `${label}: hero is not vertically centred`);
@@ -597,10 +599,11 @@ try {
       assert.ok(board.bottom <= cta.top + 1, `${label}: message board overlaps the bottom-right plaque`);
       assert.ok(cta.right <= width && cta.bottom <= height, `${label}: itch plaque leaves the viewport`);
       assert.ok(credits.left < width * 0.1, `${label}: credits should sit bottom-left`);
-      assert.ok(cta.left > credits.right + 10, `${label}: bottom controls overlap`);
+      assert.ok(privacy.left >= credits.right + 1, `${label}: legal links overlap`);
+      assert.ok(cta.left > privacy.right + 10, `${label}: bottom controls overlap`);
       assert.ok(cta.top > height * 0.8 && credits.top > height * 0.8, `${label}: bottom controls are not at the bottom`);
       if (!allowPageScroll) assert.equal(info.scrollHeight, height, `${label}: desktop page should fit one screen`);
-      for (const selector of ['.hero', '.message-board', '#platform-options', '.itch-cta', '.credits-trigger']) {
+      for (const selector of ['.hero', '.message-board', '#platform-options', '.itch-cta', '.credits-trigger', '.privacy-link']) {
         if (!allowPageScroll) assert.ok(info.rects[selector].insideViewport, `${label}: ${selector} outside viewport: ${JSON.stringify(info.rects[selector])}`);
       }
     } else {
@@ -610,12 +613,14 @@ try {
       const footer = info.rects['.scene-footer'];
       const cta = info.rects['.itch-cta'];
       const credits = info.rects['.credits-trigger'];
+      const privacy = info.rects['.privacy-link'];
       assert.ok(Math.abs(hero.cx - width / 2) <= 1.5, `${label}: hero is not centred when stacked`);
       assert.ok(Math.abs(board.cx - width / 2) <= 1.5, `${label}: message board is not centred when stacked`);
       assert.ok(hero.bottom <= board.top + 0.5, `${label}: message board should follow the hero`);
       assert.ok(board.bottom <= footer.top + 1, `${label}: footer should follow the message board`);
-      assert.ok(cta.left >= credits.right + 1, `${label}: footer controls overlap`);
-      assert.ok(cta.right <= width - 8 && credits.left >= 8, `${label}: footer controls leave the viewport horizontally`);
+      assert.ok(privacy.left >= credits.right + 1, `${label}: legal links overlap`);
+      assert.ok(cta.left >= privacy.right + 1, `${label}: footer controls overlap`);
+      assert.ok(cta.right <= width - 8 && credits.left >= 8 && privacy.right <= width - 8, `${label}: footer controls leave the viewport horizontally`);
       if (allowPageScroll) assert.ok(info.scrollHeight >= height - 1, `${label}: short page did not keep its viewport height`);
       else assert.equal(info.scrollHeight, height, `${label}: stacked layout should fit one screen`);
     }
@@ -680,6 +685,10 @@ try {
       hasStaticDownloadHref: !!document.querySelector('a[href*="downloads/PaperAlliances"]'),
       hasOfflineToast: !!document.getElementById('toast'),
       hasCreditsTrigger: !!document.querySelector('[data-open-credits]'),
+      privacyLink: (() => {
+        const link = document.querySelector('.privacy-link');
+        return link ? { href: link.getAttribute('href'), text: link.textContent.trim(), ariaLabel: link.getAttribute('aria-label') } : null;
+      })(),
       imgElements: document.images.length,
       linkCount: document.querySelectorAll('a').length,
       buttonCount: document.querySelectorAll('button').length,
@@ -713,6 +722,11 @@ try {
   assert.equal(results.checks.desktopInitial.itch.imageCount, 2);
   assert.equal(results.checks.desktopInitial.hasStaticDownloadHref, false);
   assert.equal(results.checks.desktopInitial.hasOfflineToast, false);
+  assert.deepEqual(results.checks.desktopInitial.privacyLink, {
+    href: 'privacy.html',
+    text: 'Privacy',
+    ariaLabel: 'Privacy policy',
+  });
   assert.deepEqual(results.checks.desktopInitial.duplicateIds, []);
   assert.equal(results.checks.desktopInitial.summaryState, 'ready');
   assert.equal(results.checks.desktopInitial.summaryChannel, 'release');
@@ -1155,12 +1169,12 @@ try {
       await sleep(140);
       const bottom = await cdp.eval(`(() => {
         const m = (sel) => { const r = document.querySelector(sel).getBoundingClientRect(); return { top: +r.top.toFixed(1), bottom: +r.bottom.toFixed(1), left: +r.left.toFixed(1), right: +r.right.toFixed(1) }; };
-        return { scrollY: window.scrollY, bar: m('.phase-bar'), footer: m('.scene-footer'), cta: m('.itch-cta'), credits: m('.credits-trigger') };
+        return { scrollY: window.scrollY, bar: m('.phase-bar'), footer: m('.scene-footer'), cta: m('.itch-cta'), credits: m('.credits-trigger'), privacy: m('.privacy-link') };
       })()`);
       results.checks[`responsive_${name}_bottom`] = bottom;
       assert.ok(bottom.scrollY > 0, `${name}: could not scroll to the end`);
       assert.ok(Math.abs(bottom.bar.top) <= 0.5, `${name}: fixed phase bar scrolled away`);
-      for (const key of ['footer', 'cta', 'credits']) {
+      for (const key of ['footer', 'cta', 'credits', 'privacy']) {
         assert.ok(bottom[key].top >= -1 && bottom[key].bottom <= height + 1, `${name}: ${key} is unreachable at page bottom`);
       }
       await shot(`${name}-bottom.png`);
@@ -1205,6 +1219,123 @@ try {
   assert.equal(results.checks.internalScroll.docScrollTop, 0);
   await clickSelector('#download-toggle');
   await waitForMenu(false);
+
+  console.log('→ privacy policy');
+  const privacyViewports = [
+    { width: 1440, height: 900, mobile: false, name: 'desktop' },
+    { width: 390, height: 844, mobile: true, name: 'mobile' },
+    { width: 320, height: 568, mobile: true, name: 'tiny' },
+  ];
+  const expectedPolicyHeadings = [
+    'Scope',
+    'Information we collect',
+    'How we use information',
+    'Cookies and browser storage',
+    'Downloads and third-party services',
+    'Retention and security',
+    'Your rights and choices',
+    "Children's privacy",
+    'Changes to this policy',
+    'Contact',
+  ];
+
+  for (const { width, height, mobile, name } of privacyViewports) {
+    await viewport(width, height, mobile);
+    await load({ waitForSummary: false, pathname: 'privacy.html' });
+    const info = await cdp.eval(`(() => {
+      const doc = document.querySelector('.policy-document');
+      const r = doc.getBoundingClientRect();
+      const bar = document.querySelector('.phase-bar').getBoundingClientRect();
+      const back = document.querySelector('.policy-nav__home');
+      const image = document.querySelector('.scene__map-image');
+      const outOfBounds = Array.from(doc.querySelectorAll('h1, h2, p, li, a, time, code'))
+        .filter(el => {
+          const b = el.getBoundingClientRect();
+          return b.left < r.left - 1 || b.right > r.right + 1;
+        })
+        .map(el => el.tagName + ': ' + el.textContent.replace(/\\s+/g, ' ').trim().slice(0, 60));
+      return {
+        title: document.title,
+        h1: document.querySelector('h1').textContent.trim(),
+        updated: document.querySelector('.policy-document__updated').textContent.replace(/\\s+/g, ' ').trim(),
+        updatedDate: document.querySelector('time').getAttribute('datetime'),
+        sectionHeadings: Array.from(doc.querySelectorAll('.policy-document__body h2')).map(el => el.textContent.trim()),
+        summary: document.querySelector('.policy-summary').textContent.replace(/\\s+/g, ' ').trim(),
+        externalLinks: Array.from(doc.querySelectorAll('a[href^="https://"]')).map(a => a.getAttribute('href')),
+        internalLinks: Array.from(doc.querySelectorAll('a[href^="#"]')).map(a => a.getAttribute('href')),
+        backHref: back.getAttribute('href'),
+        backText: back.textContent.replace(/\\s+/g, ' ').trim(),
+        documentRect: { top: +r.top.toFixed(1), bottom: +r.bottom.toFixed(1), left: +r.left.toFixed(1), right: +r.right.toFixed(1), width: +r.width.toFixed(1) },
+        topBar: { top: +bar.top.toFixed(1), bottom: +bar.bottom.toFixed(1), text: document.querySelector('.phase-bar').textContent.replace(/\\s+/g, ' ').trim() },
+        scrollWidth: document.documentElement.scrollWidth,
+        scrollHeight: document.documentElement.scrollHeight,
+        docOverflow: doc.scrollWidth - doc.clientWidth,
+        textOutOfBounds: outOfBounds,
+        mapLoaded: image.complete && image.naturalWidth > 0,
+        scriptCount: document.scripts.length,
+        failedFonts: Array.from(document.fonts).filter(face => face.status === 'error').map(face => face.family)
+      };
+    })()`);
+    results.checks[`privacy_${name}`] = info;
+    assert.equal(info.title, 'Privacy Policy — Paper Alliances', `${name}: privacy title`);
+    assert.equal(info.h1, 'Privacy Policy', `${name}: privacy heading`);
+    assert.equal(info.updated, 'Last updated 27 December 2026', `${name}: updated date`);
+    assert.equal(info.updatedDate, '2026-12-27', `${name}: machine-readable date`);
+    assert.deepEqual(info.sectionHeadings, expectedPolicyHeadings, `${name}: policy sections`);
+    assert.match(info.summary, /no accounts, forms, or newsletter/, `${name}: summary`);
+    for (const href of [
+      'https://www.cloudflare.com/privacypolicy/',
+      'https://www.cloudflare.com/cookie-policy/',
+      'https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement',
+      'https://itch.io/docs/legal/privacy-policy',
+      'https://github.com/AlzeLemon',
+      'https://alzelemon.itch.io/',
+    ]) {
+      assert.ok(info.externalLinks.includes(href), `${name}: missing policy link ${href}`);
+    }
+    assert.deepEqual(info.internalLinks, ['#contact'], `${name}: internal policy links`);
+    assert.equal(info.backHref, './', `${name}: back link target`);
+    assert.equal(info.backText, 'Back to Paper Alliances', `${name}: back link text`);
+    assert.equal(info.topBar.text, 'Privacy Policy', `${name}: document top bar`);
+    assert.ok(info.documentRect.top >= info.topBar.bottom, `${name}: policy starts under the top bar`);
+    assert.ok(info.documentRect.left >= -0.5 && info.documentRect.right <= width + 0.5, `${name}: policy leaves the viewport horizontally`);
+    assert.equal(info.scrollWidth, width, `${name}: policy document width changed`);
+    assert.ok(info.docOverflow <= 1, `${name}: policy content overflows its paper panel`);
+    assert.deepEqual(info.textOutOfBounds, [], `${name}: policy text is clipped`);
+    assert.equal(info.mapLoaded, true, `${name}: privacy background map did not load`);
+    assert.equal(info.scriptCount, 0, `${name}: privacy page should not need JavaScript`);
+    assert.deepEqual(info.failedFonts, [], `${name}: privacy fonts failed`);
+    await shot(`privacy-${name}.png`);
+
+    await cdp.eval(`document.querySelector('.policy-document a[href="#contact"]').click()`);
+    await sleep(140);
+    const anchor = await cdp.eval(`(() => {
+      const heading = document.querySelector('#contact').getBoundingClientRect();
+      const bar = document.querySelector('.phase-bar').getBoundingClientRect();
+      return { hash: location.hash, scrollY: window.scrollY, headingTop: +heading.top.toFixed(1), barBottom: +bar.bottom.toFixed(1) };
+    })()`);
+    results.checks[`privacy_${name}_anchor`] = anchor;
+    assert.equal(anchor.hash, '#contact', `${name}: Contact link did not navigate to its section`);
+    assert.ok(anchor.scrollY > 0, `${name}: Contact link did not scroll`);
+    assert.ok(anchor.headingTop >= anchor.barBottom, `${name}: Contact heading is hidden behind the fixed header`);
+
+    await cdp.eval(`window.scrollTo(0, document.documentElement.scrollHeight)`);
+    await sleep(140);
+    const bottom = await cdp.eval(`(() => {
+      const r = document.querySelector('.policy-nav__home').getBoundingClientRect();
+      return {
+        scrollY: window.scrollY,
+        maxScrollY: document.documentElement.scrollHeight - innerHeight,
+        back: { top: +r.top.toFixed(1), right: +r.right.toFixed(1), bottom: +r.bottom.toFixed(1), left: +r.left.toFixed(1) }
+      };
+    })()`);
+    results.checks[`privacy_${name}_bottom`] = bottom;
+    assert.ok(bottom.scrollY > 0, `${name}: privacy policy did not scroll`);
+    assert.ok(bottom.scrollY >= bottom.maxScrollY - 1, `${name}: could not reach the end of the privacy policy`);
+    assert.ok(bottom.back.left >= 8 && bottom.back.right <= width - 8, `${name}: back link leaves the viewport horizontally`);
+    assert.ok(bottom.back.top >= 0 && bottom.back.bottom <= height + 1, `${name}: back link is not reachable at the end of the policy`);
+    await shot(`privacy-${name}-bottom.png`);
+  }
 
   // Final background-manifest count and errors.
   results.checks.networkSummary = {
