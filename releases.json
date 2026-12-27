@@ -1,19 +1,35 @@
 {
   "schemaVersion": 1,
   "status": "ready",
-  "version": "0.1dev",
-  "tag": "v0.1dev",
-  "publishedAt": "2026-12-17T19:01:51.000Z",
-  "prerelease": true,
-  "releaseUrl": "https://github.com/AlzeLemon/PaperAlliancesSite/releases/tag/game-r486877700-6c7e59d463af9575",
+  "version": "1.0",
+  "tag": "v1.0",
+  "publishedAt": "2026-12-27T12:16:34.000Z",
+  "prerelease": false,
+  "releaseUrl": "https://github.com/AlzeLemon/PaperAlliancesSite/releases/tag/game-r499501783-355734fbfcc807d9",
   "downloads": [
     {
       "os": "windows",
       "arch": "x64",
       "format": "ZIP",
-      "filename": "Paper-Alliances-Windows-x64.zip",
-      "sizeBytes": 1296485606,
-      "url": "https://github.com/AlzeLemon/PaperAlliancesSite/releases/download/game-r486877700-6c7e59d463af9575/Paper-Alliances-Windows-x64.zip"
+      "filename": "PaperAlliances-Windows-x64.zip",
+      "sizeBytes": 819356395,
+      "url": "https://github.com/AlzeLemon/PaperAlliancesSite/releases/download/game-r499501783-355734fbfcc807d9/PaperAlliances-Windows-x64.zip"
+    },
+    {
+      "os": "linux",
+      "arch": "x64",
+      "format": "ZIP",
+      "filename": "PaperAlliances-Linux-x64.zip",
+      "sizeBytes": 819043954,
+      "url": "https://github.com/AlzeLemon/PaperAlliancesSite/releases/download/game-r499501783-355734fbfcc807d9/PaperAlliances-Linux-x64.zip"
+    },
+    {
+      "os": "macos",
+      "arch": "arm64",
+      "format": "ZIP",
+      "filename": "PaperAlliances-macOS-arm64.zip",
+      "sizeBytes": 809758240,
+      "url": "https://github.com/AlzeLemon/PaperAlliancesSite/releases/download/game-r499501783-355734fbfcc807d9/PaperAlliances-macOS-arm64.zip"
     }
   ]
 }
