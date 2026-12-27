@@ -77,6 +77,10 @@
     <symbol id="i-close" viewBox="0 0 24 24">
       <path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
     </symbol>
+    <symbol id="i-warning" viewBox="0 0 24 24">
+      <path d="M12 3.4 21.3 19.6H2.7L12 3.4Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+      <path d="M12 9.1v4.7M12 16.7v.1" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
+    </symbol>
   </svg>
 
   <div class="scene" data-scene>
@@ -134,6 +138,13 @@
 
           <div class="platform-options" id="platform-options" role="region" aria-label="Download by operating system" data-platform-options>
             <div class="platform-options__inner">
+              <div class="download-warning" role="note" aria-label="Windows publisher warning">
+                <svg class="download-warning__icon" aria-hidden="true"><use href="#i-warning"></use></svg>
+                <div class="download-warning__body">
+                  <strong class="download-warning__title">Windows may warn about an unknown publisher</strong>
+                  <p class="download-warning__text">This new build is not code-signed yet. If Windows says “Windows protected your PC” or “Unknown publisher”, choose <strong>More info</strong>, then <strong>Run anyway</strong>. Only run the file if you downloaded it from this page or the official GitHub Releases.</p>
+                </div>
+              </div>
               <div class="release-state release-state--loading" data-release-state role="status">
                 <span class="release-state__spinner" aria-hidden="true"></span>
                 <span>Checking the latest release…</span>

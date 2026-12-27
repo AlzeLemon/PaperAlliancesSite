@@ -684,6 +684,69 @@ html:not(.js) .release-stamp {
   background: rgba(215, 173, 110, 0.38);
 }
 
+/* Red publisher warning shown with the download list. */
+.download-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 5px 10px;
+  border: 1px solid rgba(255, 143, 122, 0.72);
+  border-left: 4px solid #e25445;
+  border-radius: 3px;
+  background: linear-gradient(180deg, rgba(146, 37, 30, 0.96), rgba(101, 22, 19, 0.96));
+  color: #ffe4da;
+  font-family: var(--font-body);
+  line-height: 1.35;
+  text-align: left;
+  box-shadow: 0 10px 26px -16px rgba(0, 0, 0, 0.9), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+.download-warning__icon {
+  flex-shrink: 0;
+  width: 17px;
+  height: 17px;
+  margin-top: 1px;
+  color: #ffb7a7;
+}
+
+.download-warning__body {
+  min-width: 0;
+}
+
+.download-warning__title {
+  display: block;
+  color: #fff4ee;
+  font-family: var(--font-ui);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+
+.download-warning__text {
+  margin: 2px 0 0;
+  color: #ffd9ce;
+  font-size: 11px;
+  line-height: 1.28;
+}
+
+.download-warning__text strong {
+  color: #fff;
+  font-weight: 600;
+}
+
+.js .download-menu.is-open .download-warning {
+  animation: platform-in 0.4s var(--ease) both;
+}
+
+/* Tall viewports have room to show the warning and every download row at once. */
+@media (min-height: 800px) {
+  .platform-options__inner {
+    max-height: min(48vh, 380px);
+  }
+}
+
 .js .platform-options {
   grid-template-rows: 0fr;
   margin-top: 0;
@@ -1475,7 +1538,7 @@ html:not(.js) .release-state--loading {
   }
 
   .platform-options__inner {
-    max-height: min(38dvh, 340px);
+    max-height: min(48dvh, 400px);
   }
 
   .message-board {
