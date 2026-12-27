@@ -81,6 +81,9 @@
       <path d="M12 3.4 21.3 19.6H2.7L12 3.4Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
       <path d="M12 9.1v4.7M12 16.7v.1" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
     </symbol>
+    <symbol id="i-maximize" viewBox="0 0 24 24">
+      <path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
   </svg>
 
   <div class="scene" data-scene>
@@ -169,14 +172,60 @@
           <span class="message-board__folio" aria-hidden="true">No. 01</span>
         </header>
         <div class="message-board__paper">
-          <p class="message-board__dateline">The Campaign · Europe</p>
-          <p class="message-board__lead">Seven powers wake to the spring of 1901. Across thirty-four supply centres, old friendships are tested and every promise has a price.</p>
-          <p class="message-board__body">Share one computer in Sandbox with all seven cabinets, or take the campaign online with seven players.</p>
-          <ul class="message-board__stats" aria-label="At a glance">
-            <li><strong>7</strong><span>Powers</span></li>
-            <li><strong>34</strong><span>Centres</span></li>
-            <li><strong>7</strong><span>Players</span></li>
-          </ul>
+          <div class="message-board__scroll">
+            <p class="message-board__dateline">The Campaign · Europe</p>
+            <p class="message-board__lead">Seven powers wake to the spring of 1901. Across thirty-four supply centres, old friendships are tested and every promise has a price.</p>
+            <p class="message-board__body">Share one computer in Sandbox with all seven cabinets, or take the campaign online with seven players.</p>
+            <ul class="message-board__stats" aria-label="At a glance">
+              <li><strong>7</strong><span>Powers</span></li>
+              <li><strong>34</strong><span>Centres</span></li>
+              <li><strong>7</strong><span>Players</span></li>
+            </ul>
+
+            <section class="message-board__gallery" aria-labelledby="gallery-title">
+              <p class="message-board__section-label" id="gallery-title">From the 1.0 demo</p>
+              <ul class="gallery">
+                <li class="gallery__item">
+                  <button class="gallery__shot" type="button" data-gallery-open data-full="assets/img/gallery/cabinet.webp" data-caption="Cabinet orders — France, Spring 1901" aria-label="Enlarge screenshot: Cabinet orders — France, Spring 1901">
+                    <img src="assets/img/gallery/cabinet-thumb.webp" alt="French Cabinet orders panel over the campaign map" width="480" height="270" loading="lazy" decoding="async">
+                    <svg class="gallery__expand" aria-hidden="true"><use href="#i-maximize"></use></svg>
+                  </button>
+                </li>
+                <li class="gallery__item">
+                  <button class="gallery__shot" type="button" data-gallery-open data-full="assets/img/gallery/british-isles.webp" data-caption="3D board — British Isles and northern France" aria-label="Enlarge screenshot: 3D board — British Isles and northern France">
+                    <img src="assets/img/gallery/british-isles-thumb.webp" alt="3D campaign board showing the British Isles and northern France" width="480" height="270" loading="lazy" decoding="async">
+                    <svg class="gallery__expand" aria-hidden="true"><use href="#i-maximize"></use></svg>
+                  </button>
+                </li>
+                <li class="gallery__item">
+                  <button class="gallery__shot" type="button" data-gallery-open data-full="assets/img/gallery/central-europe.webp" data-caption="3D board — central Europe" aria-label="Enlarge screenshot: 3D board — central Europe">
+                    <img src="assets/img/gallery/central-europe-thumb.webp" alt="3D campaign board showing central Europe" width="480" height="270" loading="lazy" decoding="async">
+                    <svg class="gallery__expand" aria-hidden="true"><use href="#i-maximize"></use></svg>
+                  </button>
+                </li>
+                <li class="gallery__item">
+                  <button class="gallery__shot" type="button" data-gallery-open data-full="assets/img/gallery/europe.webp" data-caption="3D board — Europe in Spring 1901" aria-label="Enlarge screenshot: 3D board — Europe in Spring 1901">
+                    <img src="assets/img/gallery/europe-thumb.webp" alt="3D campaign board showing Europe in Spring 1901" width="480" height="270" loading="lazy" decoding="async">
+                    <svg class="gallery__expand" aria-hidden="true"><use href="#i-maximize"></use></svg>
+                  </button>
+                </li>
+                <li class="gallery__item gallery__item--wide">
+                  <button class="gallery__shot" type="button" data-gallery-open data-full="assets/img/gallery/winter.webp" data-caption="3D board — winter snow across Europe" aria-label="Enlarge screenshot: 3D board — winter snow across Europe">
+                    <img src="assets/img/gallery/winter-thumb.webp" alt="3D campaign board showing winter snow across Europe" width="480" height="270" loading="lazy" decoding="async">
+                    <svg class="gallery__expand" aria-hidden="true"><use href="#i-maximize"></use></svg>
+                  </button>
+                </li>
+              </ul>
+            </section>
+
+            <div class="download-warning message-board__warning" role="note" aria-label="Demo artwork notice">
+              <svg class="download-warning__icon" aria-hidden="true"><use href="#i-warning"></use></svg>
+              <div class="download-warning__body">
+                <strong class="download-warning__title">Temporary AI placeholder art</strong>
+                <p class="download-warning__text">Some artwork shown here is temporary AI-generated placeholder art for the 1.0 demo and will be replaced.</p>
+              </div>
+            </div>
+          </div>
         </div>
       </aside>
     </main>
@@ -229,6 +278,16 @@
         <p>Paper Alliances is built with Unity 7 Alpha (7000.0.0a10). The Download menu lists the packages attached to the latest published game release, with their version, OS, architecture and release date.</p>
       </section>
     </div>
+  </dialog>
+
+  <dialog class="gallery-dialog" id="gallery-dialog" aria-labelledby="gallery-dialog-caption">
+    <button class="gallery-dialog__close" type="button" aria-label="Close enlarged screenshot" data-close-gallery>
+      <svg aria-hidden="true"><use href="#i-close"></use></svg>
+    </button>
+    <figure class="gallery-dialog__figure">
+      <img class="gallery-dialog__image" data-gallery-image alt="">
+      <figcaption class="gallery-dialog__caption" id="gallery-dialog-caption" data-gallery-caption></figcaption>
+    </figure>
   </dialog>
 </body>
 </html>

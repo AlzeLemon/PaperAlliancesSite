@@ -254,6 +254,8 @@
       if (event.key !== 'Escape') return;
       var dialog = document.getElementById('credits-dialog');
       if (dialog && dialog.open) return;
+      var galleryOpen = document.getElementById('gallery-dialog');
+      if (galleryOpen && galleryOpen.open) return;
       if (menu.classList.contains('is-open')) {
         setMenu(false);
         toggle.focus({ preventScroll: true });
@@ -611,6 +613,54 @@
       if (!document.hidden) updateRecency();
     });
     window.addEventListener('focus', updateRecency);
+  }
+
+  /* ---------------------------------------------------------------- *
+   * Screenshot lightbox
+   * ---------------------------------------------------------------- */
+  var galleryDialog = document.getElementById('gallery-dialog');
+  var galleryImage = galleryDialog ? galleryDialog.querySelector('[data-gallery-image]') : null;
+  var galleryCaption = galleryDialog ? galleryDialog.querySelector('[data-gallery-caption]') : null;
+  var galleryButtons = document.querySelectorAll('[data-gallery-open]');
+  var galleryClose = galleryDialog ? galleryDialog.querySelector('[data-close-gallery]') : null;
+  var lastGalleryFocus = null;
+
+  if (galleryDialog && galleryImage && galleryCaption && galleryButtons.length) {
+    Array.prototype.forEach.call(galleryButtons, function (button) {
+      button.addEventListener('click', function () {
+        var full = button.getAttribute('data-full') || '';
+        var caption = button.getAttribute('data-caption') || '';
+        if (!full) return;
+        lastGalleryFocus = button;
+        galleryImage.src = full;
+        galleryImage.alt = caption;
+        galleryCaption.textContent = caption;
+        if (typeof galleryDialog.showModal === 'function') galleryDialog.showModal();
+        else galleryDialog.setAttribute('open', '');
+      });
+    });
+
+    if (galleryClose) {
+      galleryClose.addEventListener('click', function () {
+        if (typeof galleryDialog.close === 'function') galleryDialog.close();
+        else galleryDialog.removeAttribute('open');
+      });
+    }
+
+    // Clicking the dimmed backdrop closes the lightbox.
+    galleryDialog.addEventListener('click', function (event) {
+      if (event.target !== galleryDialog) return;
+      if (typeof galleryDialog.close === 'function') galleryDialog.close();
+      else galleryDialog.removeAttribute('open');
+    });
+
+    galleryDialog.addEventListener('close', function () {
+      galleryImage.removeAttribute('src');
+      galleryImage.alt = '';
+      if (lastGalleryFocus && typeof lastGalleryFocus.focus === 'function') {
+        lastGalleryFocus.focus({ preventScroll: true });
+      }
+    });
   }
 
   /* ---------------------------------------------------------------- *

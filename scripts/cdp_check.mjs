@@ -935,6 +935,35 @@ try {
   await sleep(250);
   assert.equal(await cdp.eval(`document.getElementById('credits-dialog').open`), false);
 
+  // Screenshot lightbox: tap a gallery image, show the full version, close.
+  await clickSelector('[data-gallery-open]');
+  await sleep(400);
+  results.checks.galleryOpen = await cdp.eval(`(() => {
+    const d = document.getElementById('gallery-dialog');
+    const img = d.querySelector('[data-gallery-image]');
+    const r = d.getBoundingClientRect();
+    return {
+      open: d.open,
+      modal: d.matches(':modal'),
+      src: img.getAttribute('src'),
+      naturalWidth: img.naturalWidth,
+      caption: d.querySelector('[data-gallery-caption]').textContent,
+      shots: document.querySelectorAll('[data-gallery-open]').length,
+      fits: r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth
+    };
+  })()`);
+  assert.equal(results.checks.galleryOpen.open, true);
+  assert.equal(results.checks.galleryOpen.modal, true);
+  assert.match(results.checks.galleryOpen.src || '', /assets\/img\/gallery\/cabinet\.webp$/);
+  assert.equal(results.checks.galleryOpen.naturalWidth, 1920);
+  assert.equal(results.checks.galleryOpen.caption, 'Cabinet orders — France, Spring 1901');
+  assert.equal(results.checks.galleryOpen.shots, 5);
+  assert.equal(results.checks.galleryOpen.fits, true);
+  await shot('desktop-gallery.png');
+  await pressKey('Escape', 'Escape', 27);
+  await sleep(250);
+  assert.equal(await cdp.eval(`document.getElementById('gallery-dialog').open`), false);
+
   // Reduced motion: no running reveal animation, links immediately visible.
   await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
   await sleep(100);
@@ -1213,7 +1242,7 @@ try {
   await responsive(1920, 1080, false, 'wide');
   await responsive(1366, 768, false, 'laptop', { allowInnerScroll: true });
   await responsive(1280, 720, false, 'laptop-short', { allowInnerScroll: true });
-  await responsive(390, 844, true, 'mobile', { openMayScroll: true });
+  await responsive(390, 844, true, 'mobile', { closedMayScroll: true, openMayScroll: true });
   await responsive(360, 640, true, 'small-phone', { closedMayScroll: true, openMayScroll: true, allowInnerScroll: true });
   await responsive(320, 568, true, 'tiny-phone', { closedMayScroll: true, openMayScroll: true, allowInnerScroll: true });
   await responsive(844, 390, false, 'landscape', { closedMayScroll: true, openMayScroll: true, allowInnerScroll: true });

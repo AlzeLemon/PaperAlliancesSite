@@ -60,6 +60,8 @@
   --font-reading: "Crimson Text", Georgia, "Times New Roman", serif;
   --gutter: clamp(20px, 4.5vw, 72px);
   --topbar-h: 68px;
+  --board-width: clamp(300px, 23vw, 340px);
+  --board-offset: clamp(5px, 0.7vw, 10px);
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -1045,18 +1047,22 @@ html:not(.js) .release-state--loading {
  * -------------------------------------------------------------------------- */
 .message-board {
   position: fixed;
-  top: auto;
-  right: clamp(5px, 0.7vw, 10px);
+  top: calc(var(--topbar-h) + clamp(10px, 1.6vh, 16px));
+  right: var(--board-offset);
   bottom: calc(clamp(16px, 3vh, 28px) + 60px + clamp(10px, 1.6vh, 16px));
   z-index: 5;
-  width: clamp(300px, 23vw, 340px);
+  display: flex;
+  flex-direction: column;
+  width: var(--board-width);
   margin-top: 0;
+  overflow: hidden;
   border-radius: 3px;
   box-shadow: 0 24px 56px -20px rgba(0, 0, 0, 0.9), 0 2px 5px rgba(0, 0, 0, 0.46);
 }
 
 .message-board__bar {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   gap: 9px;
   height: 42px;
@@ -1098,7 +1104,12 @@ html:not(.js) .release-state--loading {
 
 .message-board__paper {
   position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
   padding: 19px 21px 18px;
+  overflow: hidden;
   border: 1px solid rgba(91, 64, 32, 0.6);
   border-top: 0;
   border-radius: 0 0 3px 3px;
@@ -1114,6 +1125,26 @@ html:not(.js) .release-state--loading {
     ),
     linear-gradient(180deg, #ecdfc7 0%, #e5d5b8 58%, #d8c5a5 100%);
   box-shadow: inset 0 0 28px rgba(91, 62, 29, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+
+.message-board__scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: rgba(109, 77, 36, 0.42) transparent;
+  scrollbar-width: thin;
+}
+
+.message-board__scroll::-webkit-scrollbar {
+  width: 8px;
+}
+
+.message-board__scroll::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 99px;
+  background: rgba(109, 77, 36, 0.4);
+  background-clip: padding-box;
 }
 
 .message-board__paper::before {
@@ -1194,6 +1225,93 @@ html:not(.js) .release-state--loading {
   letter-spacing: 0.14em;
   line-height: 1.3;
   text-transform: uppercase;
+}
+
+.message-board__gallery {
+  margin-top: 16px;
+  padding-top: 13px;
+  border-top: 1px solid rgba(93, 65, 31, 0.24);
+}
+
+.message-board__section-label {
+  margin-bottom: 9px;
+  color: #8d2d26;
+  font-family: var(--font-ui);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+
+.gallery {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gallery__item {
+  min-width: 0;
+}
+
+.gallery__item--wide {
+  grid-column: 1 / -1;
+}
+
+.gallery__shot {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid rgba(91, 64, 32, 0.5);
+  border-radius: 2px;
+  background: #082029;
+  cursor: zoom-in;
+  box-shadow: 0 6px 16px -10px rgba(40, 24, 8, 0.7);
+}
+
+.gallery__item--wide .gallery__shot {
+  aspect-ratio: 32 / 9;
+}
+
+.gallery__shot img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.35s var(--ease);
+}
+
+.gallery__shot:hover img,
+.gallery__shot:focus-visible img {
+  transform: scale(1.045);
+}
+
+.gallery__shot:focus-visible {
+  outline: 2px solid #7a1f1a;
+  outline-offset: 2px;
+}
+
+.gallery__expand {
+  position: absolute;
+  right: 5px;
+  bottom: 5px;
+  width: 20px;
+  height: 20px;
+  padding: 3px;
+  border-radius: 2px;
+  background: rgba(4, 16, 20, 0.8);
+  color: #f5ecd9;
+  pointer-events: none;
+}
+
+.message-board__warning {
+  margin-top: 14px;
 }
 
 /* -------------------------------------------------------------------------- *
@@ -1488,6 +1606,102 @@ html:not(.js) .release-state--loading {
 }
 
 /* -------------------------------------------------------------------------- *
+ * Screenshot lightbox
+ * -------------------------------------------------------------------------- */
+.gallery-dialog {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 100vw;
+  max-width: none;
+  height: 100vh;
+  max-height: none;
+  margin: 0;
+  padding: clamp(16px, 4vw, 44px);
+  overflow: hidden;
+  border: 0;
+  background: transparent;
+  color: var(--cream);
+}
+
+.gallery-dialog[open] {
+  display: flex;
+}
+
+.gallery-dialog::backdrop {
+  background: rgba(2, 9, 12, 0.92);
+  backdrop-filter: blur(3px);
+}
+
+.gallery-dialog__figure {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  max-width: 100%;
+  max-height: 100%;
+  margin: 0;
+}
+
+.gallery-dialog__image {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: min(93vw, 1600px);
+  max-height: calc(100vh - 130px);
+  object-fit: contain;
+  border: 1px solid rgba(234, 214, 177, 0.34);
+  border-radius: 3px;
+  background: #041217;
+  box-shadow: 0 40px 90px -30px rgba(0, 0, 0, 0.95);
+}
+
+.gallery-dialog__caption {
+  color: var(--cream-soft);
+  font-family: var(--font-ui);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  line-height: 1.4;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.gallery-dialog__close {
+  position: fixed;
+  top: clamp(12px, 2.5vh, 24px);
+  right: clamp(12px, 2.5vw, 28px);
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border: 1px solid rgba(234, 214, 177, 0.3);
+  border-radius: 3px;
+  background: rgba(4, 16, 20, 0.72);
+  color: var(--cream);
+  cursor: pointer;
+  transition: background-color 0.22s ease, border-color 0.22s ease;
+}
+
+.gallery-dialog__close svg {
+  width: 18px;
+  height: 18px;
+}
+
+.gallery-dialog__close:hover {
+  border-color: var(--gold);
+  background: rgba(20, 49, 57, 0.9);
+}
+
+.gallery-dialog__close:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+
+/* -------------------------------------------------------------------------- *
  * Narrow viewports: stack the hero and message board; the page may scroll
  * -------------------------------------------------------------------------- */
 @media (max-width: 980px) {
@@ -1546,13 +1760,20 @@ html:not(.js) .release-state--loading {
     top: auto;
     right: auto;
     bottom: auto;
+    display: block;
     width: min(100%, 440px);
     margin: 0 auto;
+    overflow: visible;
     text-align: left;
   }
 
   .message-board__paper {
     padding: 20px 24px 19px;
+    overflow: visible;
+  }
+
+  .message-board__scroll {
+    overflow: visible;
   }
 
   .scene-footer {
@@ -1875,6 +2096,17 @@ html:not(.js) .release-state--loading {
 
   .message-board {
     width: clamp(270px, 21.5vw, 300px);
+  }
+}
+
+/* Mid-width desktops: keep the wordmark clear of the full-height board. */
+@media (min-width: 1301px) and (max-width: 1710px) and (min-height: 851px) {
+  .wordmark {
+    font-size: clamp(
+      2.4rem,
+      min(8.6vw, calc((100vw - 2 * var(--board-width) - 2 * var(--board-offset) - 28px) / 9.8)),
+      6.6rem
+    );
   }
 }
 
