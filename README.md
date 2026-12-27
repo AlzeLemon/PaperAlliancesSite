@@ -4,7 +4,8 @@ A campaign-board landing page for **Paper Alliances**, built from the game's
 own Spring 1901 political campaign board, campaign header, letterpaper message panels and
 wax-red menu language. The map fills the screen and eases in slightly when
 **Download** opens. A release line keeps the version and recency visible, and
-packages are grouped and sorted by OS.
+packages are grouped and sorted by OS. A field guide, privacy policy and report
+page use the same letterpaper styling.
 
 ## Quick preview
 
@@ -171,28 +172,28 @@ public if anonymous visitors should be able to download.
   also **centred vertically on the viewport**. Narrow viewports use the same
   horizontally centred stack.
 - **Message board:** a fixed aside almost glued to the right viewport edge
-  (`5–10 px` gap) on desktop, anchored in the lower-right above the itch.io
+  (`5–10 px` gap) on desktop, anchored in the lower-right above the How to Play
   plaque so it never collides with the vertically centred hero. It uses the
   game's dark navy header and letterpaper body, the reading face Crimson Text,
   a small campaign summary and a three-cell
-  **7 Powers / 18 Centres / 2–7 Players** strip. On stacked narrow screens it
-  returns to normal flow after the hero.
-- **itch.io plaque:** the main game's wax-red bottom-right campaign plaque
-  rebuilt as an external link, using only the official itch.io controller mark
-  and wordmark (local SVGs in `assets/img/itchio-*.svg`) — no extra “AlzeLemon
-  on” caption. It currently points to
-  `https://alzelemon.itch.io/`; replace the `href` in `index.html` with the
-  dedicated Paper Alliances page when that page exists.
+  **7 Powers / 34 Centres / 7 Players** strip. The copy reflects the current
+  demo: 34 supply centres on the board, all seven cabinets active in local
+  Sandbox play, and a player count of exactly seven for online games. On
+  stacked narrow screens it returns to normal flow after the hero.
+- **How to Play plaque:** the main game's wax-red bottom-right campaign plaque
+  is now an internal link to [how-to-play.html](how-to-play.html), with a local
+  open-book icon from the page's SVG sprite. The old external itch.io button and
+  its local logo assets have been removed.
 - **Footer controls:** small **Credits** and **Privacy** controls take the
-  game's bottom-left control slot on desktop; the itch plaque takes the
+  game's bottom-left control slot on desktop; the How to Play plaque takes the
   bottom-right slot. On stacked layouts they share a footer row after the
   message board.
 - **Type:** the game's bundled Cinzel Bold, Barlow Regular, Barlow Semi
   Condensed SemiBold and Crimson Text Regular (all SIL OFL; licence files in
   `assets/fonts/`).
-- **Credits:** the dialog now credits the campaign cartography, the campaign
-  interface, the itch.io logo, the adjudicator, typefaces and dynamic builds.
-  The old hard-coded "Windows only / does not exist yet" claim is gone.
+- **Credits:** the dialog credits the campaign cartography, the campaign
+  interface, the adjudicator, typefaces and dynamic builds. The old hard-coded
+  "Windows only / does not exist yet" claim is gone.
 
 ### Privacy policy
 
@@ -200,16 +201,33 @@ public if anonymous visitors should be able to download.
   practices in a letterpaper legal document that matches the campaign style.
   It is linked as **Privacy** beside **Credits** in the landing-page footer,
   and its back link returns to the game page.
-- The policy covers the website only. It explains that the site has no
-  accounts, forms, newsletter, analytics, advertising or tracking code of its
-  own, and that its code sets no cookies or browser storage. It also covers
-  request data handled by Cloudflare, direct GitHub download links, the
-  external itch.io link, retention and security, privacy rights, children's
-  privacy, changes and contact channels.
-- The page is HTML and CSS only (no JavaScript). It makes no third-party
-  requests while reading; Cloudflare, GitHub and itch.io links are followed
-  only when a visitor chooses them. The visible "Last updated" date records
-  the policy revision.
+- The policy covers the website and the online multiplayer service at
+  `play.paper-alliances.com`. It explains that the site has no accounts, forms,
+  newsletter, analytics, advertising or tracking code of its own, and that its
+  code sets no cookies or browser storage. It also covers request data handled
+  by Cloudflare, direct GitHub download links, the automatic version check on
+  the game's title screen, what online play stores (player names, countries,
+  orders, match history, messages, hashed credentials and connection metadata),
+  retention (finished matches are kept for 7 days after their last activity),
+  security, privacy rights, children's privacy and changes.
+- Privacy questions and data requests go to **contact@paper-alliances.com**.
+  The page is HTML and CSS only (no JavaScript). It makes no third-party
+  requests while reading; Cloudflare and GitHub policy links open only when a
+  visitor chooses them. The visible "Last updated" date records the policy
+  revision.
+
+### How to Play guide and report page
+
+- [how-to-play.html](how-to-play.html) is the destination for the landing
+  page's red How to Play plaque. It explains the goal and victory rules, the
+  difference between Sandbox and online multiplayer, the five steps of a turn,
+  the six order types, supply centres and winter adjustments, map and keyboard
+  controls, and online chat and reconnection.
+- [report.html](report.html) is served at `/report`, the feedback link in the
+  game's welcome message. It is deliberately just a placeholder: it tells
+  visitors to contact **contact@paper-alliances.com** to report a bug.
+- Both pages match the privacy policy's letterpaper document layout, are
+  responsive down to 320 px, use only local assets and need no JavaScript.
 
 On desktop (tested 1440 × 900, 1920 × 1080, 1366 × 768, 1280 × 720 and 1024 × 768) the hero is centred
 horizontally and vertically, the message board hugs the lower-right edge, and the full HUD, top bar, footer
@@ -225,9 +243,12 @@ overflow, clipped titles, overlapping HUD items or a covered Download button.
 
 | Path | Purpose |
 | --- | --- |
-| `index.html` | Campaign-board scene: responsive 4K map, phase top bar, hero, Download menu, message board, footer links, itch.io plaque, credits dialog, icon sprite and metadata. |
-| `privacy.html` | Standalone privacy policy page: scope, data practices, third-party services, rights, contact and back link, with no script dependency. |
-| `styles.css` | Map layer and zoom, dark room lighting, fixed phase bar, letterpaper message board and policy document, wax-red plaques, responsive stacked layout, Download reveal, release states and dialog. |
+| `index.html` | Campaign-board scene: responsive 4K map, phase top bar, hero, Download menu, message board, footer links, How to Play plaque, credits dialog, icon sprite and metadata. |
+| `how-to-play.html` | Field guide: goal, Sandbox and online modes, turn walkthrough, orders, victory, map controls, online play and help links. |
+| `privacy.html` | Privacy policy for the Site and Online Service: scope, data practices, storage and retention, third-party services, rights, email contact and back link. |
+| `report.html` | Static `/report` bug report placeholder: tells visitors to email `contact@paper-alliances.com`. |
+| `sitemap.xml` | Canonical URLs for the landing page, field guide, privacy policy and report page. |
+| `styles.css` | Map layer and zoom, dark room lighting, fixed phase bar, letterpaper message board and documents, wax-red plaques, field-guide components, responsive stacked layout, Download reveal, release states and dialog. |
 | `script.js` | Reads and validates `releases.json`; formats version/recency/size; detects visitor OS; renders grouped downloads; toggles the map-zoom class with the menu; loading/retry/error handling; keyboard, credits and menu state. |
 | `releases.json` | Generated manifest read by the page. Committed as `status: "empty"` until the first sync. |
 | `.github/workflows/sync-release.yml` | Scheduled/manual/dispatch workflow: mirror latest stable game release (or newest pre-release while no stable exists), update manifest. |
@@ -235,12 +256,11 @@ overflow, clipped titles, overlapping HUD items or a covered Download button.
 | `scripts/release-utils.mjs` | Pure naming classifier, OS sorting, version normalization and manifest builders shared by the sync and page tests. |
 | `scripts/release-utils.test.mjs` | Unit tests for naming aliases, ignored assets, sort order, version/date/URL validation. |
 | `scripts/sync_release.test.mjs` | Integration test with a mock GitHub API: first sync, idempotent re-run, asset additions/replacements, new versions, upload failure/resume, empty/unpublished edge cases. |
-| `scripts/cdp_check.mjs` | Dependency-free headless Chrome QA using a local fixture server: visual composition, map decode/zoom, top bar, message board, itch link, OS detection, loading/retry/error, scroll behavior and reduced motion. |
+| `scripts/cdp_check.mjs` | Dependency-free headless Chrome QA using a local fixture server: visual composition, map decode/zoom, top bar, message board, How to Play CTA, guide, report and privacy pages, OS detection, loading/retry/error, scroll behavior and reduced motion. |
 | `scripts/build_map.py` | Grades and writes the responsive map assets from the rectified 3840 × 2160 Spring 1901 political board capture. |
 | `scripts/prepare_assets.py`, `scripts/package_windows.py` | Legacy source-project helpers retained for icon/social-card/package preparation; not required to serve the site. The new map pipeline is `build_map.py`. |
 | `assets/img/map-1901.webp`, `assets/img/map-1901-1920.webp`, `assets/img/map-1901-blur.webp` | 3840 × 2160 desktop map, 1920 × 1080 narrow-screen fallback and tiny first-paint placeholder. |
 | `assets/img/mist-border.webp` | 1920 × 1080 procedural edge fog (transparent centre) that zooms away when Download opens. |
-| `assets/img/itchio-icon.svg`, `assets/img/itchio-wordmark.svg` | Official itch.io controller mark and wordmark, locally hosted and recoloured cream. |
 | `assets/fonts/` | Cinzel Bold, Barlow Regular, Barlow Semi Condensed SemiBold, Crimson Text Regular + SIL OFL texts. |
 | `og-image.jpg` | 1200 × 630 share card. |
 | `favicon-32.png`, `apple-touch-icon.png`, `assets/img/icon-64.png` | Envelope-seal site icons. |
@@ -278,11 +298,12 @@ The browser check starts its own temporary server on a random local port, swaps
   every size (the code comments guarding this are backed by Range-rect layout
   checks), and on desktop its hero rect is centred vertically to within 1.5 px;
   the top bar's only text is `Spring 1901`; the letterpaper aside holds
-  the summary and `7 / 18 / 2–7` stats and, on desktop, ends within 16 px of
-  the right viewport edge. The official itch.io icon + wordmark both load with
-  no `ALZELEMON ON` caption; its link is `https://alzelemon.itch.io/` with
-  `target="_blank"` and `rel="noopener noreferrer"`; the credits button owns
-  the bottom-left slot.
+  the corrected 34-centre campaign summary and `7 / 34 / 7` stats (7 Powers,
+  34 Centres, 7 Players) and, on
+  desktop, ends within 16 px of the right viewport edge. The How to Play plaque
+  carries the local `#i-open-book` icon, links to `how-to-play.html` without a
+  new-tab target, has no images, and no itch.io reference remains in the page.
+  The credits button owns the bottom-left slot.
 - Menu closed: zero height, `inert`, `aria-hidden`, links cannot take focus.
   Enter opens; Tab lands on a real download button; Escape closes and returns
   focus to Download; outside click closes.
@@ -300,16 +321,28 @@ The browser check starts its own temporary server on a random local port, swaps
   slow loading, HTTP 500 + Try again recovery, credits modal and updated build
   copy.
 - Privacy link in the footer, and the privacy page at desktop, mobile and tiny
-  phone widths: headings, revision date, official policy links, back link,
-  no horizontal overflow or clipped text, local fonts and map, zero scripts,
-  and zero third-party requests.
+  phone widths: headings including online multiplayer, revision date, official
+  Cloudflare and GitHub policy links, `contact@paper-alliances.com`, the
+  automatic version check on the title screen, finished-match retention of
+  7 days after last activity, no itch.io links, back link, no horizontal
+  overflow or clipped text, local fonts and map, zero scripts, and zero
+  third-party requests.
+- How to Play page at the same widths: all seven sections, corrected 18-of-34
+  goal, Sandbox and seven-player online rules, Windows x64 note, five steps,
+  six order cards, ten control rows, help links, no sideways table scroll, no
+  clipped text, zero scripts and zero third-party requests. The report page is
+  checked at `/report` for placeholder wording, the
+  `contact@paper-alliances.com` mailto action, layout and back navigation.
+- Canonical and social metadata on every page, and the four canonical URLs in
+  `sitemap.xml`, including Cloudflare's clean-URL forms for the HTML files and
+  `/report` for the bug report page.
 - Many-asset manifest: six packages overflow the inner list and the wheel
   scrolls that list while `window.scrollY` stays 0.
 - Layouts at 1440 × 900, 1920 × 1080, 1366 × 768, 1280 × 720, 1024 × 768, 390 × 844, 360 × 640,
   320 × 568 and 844 × 390. Desktop checks the horizontally and vertically centred hero / edge-hugging
   message-board composition and one-screen fit; stacked layouts check centred hero and board,
   footer ordering, fixed top bar, no horizontal overflow, and scroll-to-bottom
-  reachability of the Credits and itch controls. 390 × 844 closed fits exactly;
+  reachability of the Credits and How to Play controls. 390 × 844 closed fits exactly;
   smaller and short-window layouts are allowed to scroll vertically.
 
 Screenshots and `report.json` are written to `../website-preview/` (outside the
@@ -334,9 +367,10 @@ node scripts/sync_release.mjs
 ## Deploying
 
 Serve the repository root as static files. There is no runtime server, database
-or framework. `releases.json` and `privacy.html` must be deployed alongside
-`index.html`; `.github`, docs, scripts and tests are not required by the static
-host.
+or framework. `releases.json`, `privacy.html`, `how-to-play.html` and
+`report.html` must be deployed alongside `index.html`; `.github`, docs,
+scripts and tests are not required by the static host. `report.html` provides
+`/report`, which the game's welcome message opens in a browser.
 
 - Production runs on **Cloudflare Pages** at <https://paper-alliances.com/>. The
   apex domain is canonical. Keep `www.paper-alliances.com` redirected to the apex
@@ -346,8 +380,11 @@ host.
   by Cloudflare Pages. If hosting moves, connect the repository to the new host.
 - A private repository's Releases are only downloadable to signed-in users with
   access. Make `PaperAlliancesSite` public when anonymous downloads are wanted.
-- The canonical, Open Graph and Twitter image URLs in `index.html` use the
-  production domain. Update them together if the site moves to another domain.
+- The canonical URLs in `index.html`, `how-to-play.html`, `privacy.html`,
+  `report.html` and `sitemap.xml` use the production domain. Cloudflare Pages
+  serves `how-to-play.html` at `/how-to-play`, `privacy.html` at `/privacy` and
+  `report.html` at `/report`; the canonical links and sitemap use those clean
+  URLs. Update them together if the site moves to another domain.
 - Update the fixed `https://github.com/AlzeLemon/PaperAlliancesSite/releases`
   fallback links in `script.js` / `index.html` if the website repository is ever
   renamed.

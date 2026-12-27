@@ -168,19 +168,22 @@ const server = http.createServer(async (req, res) => {
     res.end('forbidden');
     return;
   }
-  fs.readFile(target, (error, contents) => {
-    if (error) {
-      res.writeHead(404, { 'content-type': 'text/plain' });
-      res.end('not found');
-      return;
-    }
-    res.writeHead(200, {
-      'content-type': MIME[path.extname(target).toLowerCase()] || 'application/octet-stream',
-      'cache-control': 'no-store',
-      'content-length': contents.length,
+  fs.stat(target, (statError, stat) => {
+    const file = !statError && stat.isDirectory() ? path.join(target, 'index.html') : target;
+    fs.readFile(file, (error, contents) => {
+      if (error) {
+        res.writeHead(404, { 'content-type': 'text/plain' });
+        res.end('not found');
+        return;
+      }
+      res.writeHead(200, {
+        'content-type': MIME[path.extname(file).toLowerCase()] || 'application/octet-stream',
+        'cache-control': 'no-store',
+        'content-length': contents.length,
+      });
+      if (req.method === 'HEAD') res.end();
+      else res.end(contents);
     });
-    if (req.method === 'HEAD') res.end();
-    else res.end(contents);
   });
 });
 
@@ -554,7 +557,7 @@ try {
     '#platform-options',
     '.message-board',
     '.scene-footer',
-    '.itch-cta',
+    '.guide-cta',
     '.credits-trigger',
     '.privacy-link',
   ];
@@ -585,7 +588,7 @@ try {
       assert.equal(info.footerPosition, 'fixed', `${label}: footer should be fixed on desktop`);
       const hero = info.rects['.hero'];
       const board = info.rects['.message-board'];
-      const cta = info.rects['.itch-cta'];
+      const cta = info.rects['.guide-cta'];
       const credits = info.rects['.credits-trigger'];
       const privacy = info.rects['.privacy-link'];
       assert.ok(Math.abs(hero.cx - width / 2) <= 1.5, `${label}: hero is not centred on desktop`);
@@ -597,13 +600,13 @@ try {
       assert.ok(rightGap >= 0 && rightGap <= 16, `${label}: message board should hug the right edge (gap ${rightGap})`);
       assert.ok(board.top >= bar.bottom, `${label}: message board collides with top bar`);
       assert.ok(board.bottom <= cta.top + 1, `${label}: message board overlaps the bottom-right plaque`);
-      assert.ok(cta.right <= width && cta.bottom <= height, `${label}: itch plaque leaves the viewport`);
+      assert.ok(cta.right <= width && cta.bottom <= height, `${label}: field-guide plaque leaves the viewport`);
       assert.ok(credits.left < width * 0.1, `${label}: credits should sit bottom-left`);
       assert.ok(privacy.left >= credits.right + 1, `${label}: legal links overlap`);
       assert.ok(cta.left > privacy.right + 10, `${label}: bottom controls overlap`);
       assert.ok(cta.top > height * 0.8 && credits.top > height * 0.8, `${label}: bottom controls are not at the bottom`);
       if (!allowPageScroll) assert.equal(info.scrollHeight, height, `${label}: desktop page should fit one screen`);
-      for (const selector of ['.hero', '.message-board', '#platform-options', '.itch-cta', '.credits-trigger', '.privacy-link']) {
+      for (const selector of ['.hero', '.message-board', '#platform-options', '.guide-cta', '.credits-trigger', '.privacy-link']) {
         if (!allowPageScroll) assert.ok(info.rects[selector].insideViewport, `${label}: ${selector} outside viewport: ${JSON.stringify(info.rects[selector])}`);
       }
     } else {
@@ -611,7 +614,7 @@ try {
       const hero = info.rects['.hero'];
       const board = info.rects['.message-board'];
       const footer = info.rects['.scene-footer'];
-      const cta = info.rects['.itch-cta'];
+      const cta = info.rects['.guide-cta'];
       const credits = info.rects['.credits-trigger'];
       const privacy = info.rects['.privacy-link'];
       assert.ok(Math.abs(hero.cx - width / 2) <= 1.5, `${label}: hero is not centred when stacked`);
@@ -645,10 +648,12 @@ try {
     range.selectNodeContents(h1);
     const titleLines = new Set(Array.from(range.getClientRects()).filter(r => r.width > 0).map(r => Math.round(r.top))).size;
     const mapImage = document.querySelector('.scene__map-image');
-    const itch = document.querySelector('.itch-cta');
-    const itchImages = Array.from(itch.querySelectorAll('img'));
+    const guideCta = document.querySelector('.guide-cta');
+    const guideIconHref = guideCta.querySelector('.guide-cta__icon use');
     return {
       title: document.title,
+      canonicalHref: document.querySelector('link[rel="canonical"]')?.href || '',
+      ogUrl: document.querySelector('meta[property="og:url"]')?.content || '',
       h1: h1.innerText.replace(/\\s+/g, ' ').trim(),
       titleLineCount: titleLines,
       titleWhiteSpace: css('.wordmark').whiteSpace,
@@ -670,18 +675,24 @@ try {
         title: document.getElementById('message-board-title').textContent.trim(),
         lead: document.querySelector('.message-board__lead').textContent.trim(),
         body: document.querySelector('.message-board__body').textContent.trim(),
-        stats: Array.from(document.querySelectorAll('.message-board__stats strong')).map(e => e.textContent)
+        stats: Array.from(document.querySelectorAll('.message-board__stats strong')).map(e => e.textContent),
+        statLabels: Array.from(document.querySelectorAll('.message-board__stats span')).map(e => e.textContent)
       },
-      itch: {
-        href: itch.getAttribute('href'),
-        target: itch.getAttribute('target'),
-        rel: itch.getAttribute('rel'),
-        ariaLabel: itch.getAttribute('aria-label'),
-        visibleText: itch.innerText.replace(/\\s+/g, ' ').trim(),
-        hasKickerElement: !!itch.querySelector('.itch-cta__kicker'),
-        imagesLoaded: itchImages.every(img => img.complete && img.naturalWidth > 0),
-        imageCount: itchImages.length
+      metaDescriptions: [
+        document.querySelector('meta[name="description"]')?.content || '',
+        document.querySelector('meta[property="og:description"]')?.content || '',
+        document.querySelector('meta[name="twitter:description"]')?.content || ''
+      ],
+      guideCta: {
+        href: guideCta.getAttribute('href'),
+        target: guideCta.getAttribute('target'),
+        rel: guideCta.getAttribute('rel'),
+        ariaLabel: guideCta.getAttribute('aria-label'),
+        visibleText: guideCta.innerText.replace(/\\s+/g, ' ').trim(),
+        iconHref: guideIconHref ? guideIconHref.getAttribute('href') : null,
+        imageCount: guideCta.querySelectorAll('img').length
       },
+      hasItchReference: /itch\\.io/i.test(document.documentElement.innerHTML),
       hasStaticDownloadHref: !!document.querySelector('a[href*="downloads/PaperAlliances"]'),
       hasOfflineToast: !!document.getElementById('toast'),
       hasCreditsTrigger: !!document.querySelector('[data-open-credits]'),
@@ -701,6 +712,8 @@ try {
   })()`);
   assert.equal(results.checks.desktopInitial.titleLineCount, 1);
   assert.equal(results.checks.desktopInitial.h1, 'PAPER ALLIANCES');
+  assert.equal(results.checks.desktopInitial.canonicalHref, 'https://paper-alliances.com/');
+  assert.equal(results.checks.desktopInitial.ogUrl, 'https://paper-alliances.com/');
   assert.ok(results.checks.desktopInitial.fonts.cinzel);
   assert.ok(results.checks.desktopInitial.fonts.barlow);
   assert.ok(results.checks.desktopInitial.fonts.barlowSC);
@@ -712,14 +725,25 @@ try {
   assert.equal(results.checks.desktopInitial.phaseBarText, 'Spring 1901');
   assert.equal(results.checks.desktopInitial.messageBoard.title, 'Message Board');
   assert.match(results.checks.desktopInitial.messageBoard.lead, /Seven powers wake to the spring of 1901/);
-  assert.deepEqual(results.checks.desktopInitial.messageBoard.stats, ['7', '18', '2–7']);
-  assert.equal(results.checks.desktopInitial.itch.href, 'https://alzelemon.itch.io/');
-  assert.equal(results.checks.desktopInitial.itch.target, '_blank');
-  assert.equal(results.checks.desktopInitial.itch.rel, 'noopener noreferrer');
-  assert.ok(!/ALZELEMON ON/i.test(results.checks.desktopInitial.itch.visibleText));
-  assert.equal(results.checks.desktopInitial.itch.hasKickerElement, false);
-  assert.equal(results.checks.desktopInitial.itch.imagesLoaded, true);
-  assert.equal(results.checks.desktopInitial.itch.imageCount, 2);
+  assert.match(results.checks.desktopInitial.messageBoard.lead, /thirty-four supply centres/);
+  assert.match(results.checks.desktopInitial.messageBoard.body, /Sandbox with all seven cabinets/);
+  assert.match(results.checks.desktopInitial.messageBoard.body, /online with seven players/);
+  assert.deepEqual(results.checks.desktopInitial.messageBoard.stats, ['7', '34', '7']);
+  assert.deepEqual(results.checks.desktopInitial.messageBoard.statLabels, ['Powers', 'Centres', 'Players']);
+  for (const description of results.checks.desktopInitial.metaDescriptions) {
+    assert.match(description, /thirty-four supply centres/i, 'meta description should state 34 supply centres');
+    assert.doesNotMatch(description, /Linux|macOS|eighteen supply centres/i, 'meta description should match the Windows-only demo');
+  }
+  assert.deepEqual(results.checks.desktopInitial.guideCta, {
+    href: 'how-to-play.html',
+    target: null,
+    rel: null,
+    ariaLabel: 'How to play Paper Alliances',
+    visibleText: 'HOW TO PLAY',
+    iconHref: '#i-open-book',
+    imageCount: 0,
+  });
+  assert.equal(results.checks.desktopInitial.hasItchReference, false, 'landing page should have no itch.io references');
   assert.equal(results.checks.desktopInitial.hasStaticDownloadHref, false);
   assert.equal(results.checks.desktopInitial.hasOfflineToast, false);
   assert.deepEqual(results.checks.desktopInitial.privacyLink, {
@@ -1169,7 +1193,7 @@ try {
       await sleep(140);
       const bottom = await cdp.eval(`(() => {
         const m = (sel) => { const r = document.querySelector(sel).getBoundingClientRect(); return { top: +r.top.toFixed(1), bottom: +r.bottom.toFixed(1), left: +r.left.toFixed(1), right: +r.right.toFixed(1) }; };
-        return { scrollY: window.scrollY, bar: m('.phase-bar'), footer: m('.scene-footer'), cta: m('.itch-cta'), credits: m('.credits-trigger'), privacy: m('.privacy-link') };
+        return { scrollY: window.scrollY, bar: m('.phase-bar'), footer: m('.scene-footer'), cta: m('.guide-cta'), credits: m('.credits-trigger'), privacy: m('.privacy-link') };
       })()`);
       results.checks[`responsive_${name}_bottom`] = bottom;
       assert.ok(bottom.scrollY > 0, `${name}: could not scroll to the end`);
@@ -1229,6 +1253,7 @@ try {
   const expectedPolicyHeadings = [
     'Scope',
     'Information we collect',
+    'Online multiplayer',
     'How we use information',
     'Cookies and browser storage',
     'Downloads and third-party services',
@@ -1243,10 +1268,10 @@ try {
     await viewport(width, height, mobile);
     await load({ waitForSummary: false, pathname: 'privacy.html' });
     const info = await cdp.eval(`(() => {
-      const doc = document.querySelector('.policy-document');
+      const doc = document.querySelector('.paper-document');
       const r = doc.getBoundingClientRect();
       const bar = document.querySelector('.phase-bar').getBoundingClientRect();
-      const back = document.querySelector('.policy-nav__home');
+      const back = document.querySelector('.paper-nav__home');
       const image = document.querySelector('.scene__map-image');
       const outOfBounds = Array.from(doc.querySelectorAll('h1, h2, p, li, a, time, code'))
         .filter(el => {
@@ -1256,13 +1281,22 @@ try {
         .map(el => el.tagName + ': ' + el.textContent.replace(/\\s+/g, ' ').trim().slice(0, 60));
       return {
         title: document.title,
+        canonicalHref: document.querySelector('link[rel="canonical"]')?.href || '',
+        ogUrl: document.querySelector('meta[property="og:url"]')?.content || '',
+        ogImage: document.querySelector('meta[property="og:image"]')?.content || '',
+        twitterCard: document.querySelector('meta[name="twitter:card"]')?.content || '',
         h1: document.querySelector('h1').textContent.trim(),
-        updated: document.querySelector('.policy-document__updated').textContent.replace(/\\s+/g, ' ').trim(),
+        updated: document.querySelector('.paper-document__updated').textContent.replace(/\\s+/g, ' ').trim(),
         updatedDate: document.querySelector('time').getAttribute('datetime'),
-        sectionHeadings: Array.from(doc.querySelectorAll('.policy-document__body h2')).map(el => el.textContent.trim()),
-        summary: document.querySelector('.policy-summary').textContent.replace(/\\s+/g, ' ').trim(),
+        sectionHeadings: Array.from(doc.querySelectorAll('.paper-document__body h2')).map(el => el.textContent.trim()),
+        summary: document.querySelector('.paper-summary').textContent.replace(/\\s+/g, ' ').trim(),
         externalLinks: Array.from(doc.querySelectorAll('a[href^="https://"]')).map(a => a.getAttribute('href')),
         internalLinks: Array.from(doc.querySelectorAll('a[href^="#"]')).map(a => a.getAttribute('href')),
+        contactLinks: Array.from(doc.querySelectorAll('a[href^="mailto:"]')).map(a => a.getAttribute('href')),
+        contactText: doc.querySelector('[aria-labelledby="contact"]').textContent.replace(/\\s+/g, ' ').trim(),
+        onlineText: doc.querySelector('[aria-labelledby="online-multiplayer"]').textContent.replace(/\\s+/g, ' ').trim(),
+        downloadsText: doc.querySelector('[aria-labelledby="downloads-and-third-parties"]').textContent.replace(/\\s+/g, ' ').trim(),
+        retentionText: doc.querySelector('[aria-labelledby="retention-and-security"]').textContent.replace(/\\s+/g, ' ').trim(),
         backHref: back.getAttribute('href'),
         backText: back.textContent.replace(/\\s+/g, ' ').trim(),
         documentRect: { top: +r.top.toFixed(1), bottom: +r.bottom.toFixed(1), left: +r.left.toFixed(1), right: +r.right.toFixed(1), width: +r.width.toFixed(1) },
@@ -1278,22 +1312,34 @@ try {
     })()`);
     results.checks[`privacy_${name}`] = info;
     assert.equal(info.title, 'Privacy Policy — Paper Alliances', `${name}: privacy title`);
+    assert.equal(info.canonicalHref, 'https://paper-alliances.com/privacy', `${name}: privacy canonical URL`);
+    assert.equal(info.ogUrl, 'https://paper-alliances.com/privacy', `${name}: privacy og:url`);
+    assert.equal(info.ogImage, 'https://paper-alliances.com/og-image.jpg', `${name}: privacy share image`);
+    assert.equal(info.twitterCard, 'summary_large_image', `${name}: privacy Twitter card`);
     assert.equal(info.h1, 'Privacy Policy', `${name}: privacy heading`);
     assert.equal(info.updated, 'Last updated 27 December 2026', `${name}: updated date`);
     assert.equal(info.updatedDate, '2026-12-27', `${name}: machine-readable date`);
     assert.deepEqual(info.sectionHeadings, expectedPolicyHeadings, `${name}: policy sections`);
-    assert.match(info.summary, /no accounts, forms, or newsletter/, `${name}: summary`);
+    assert.match(info.summary, /no accounts, forms, analytics/, `${name}: summary`);
     for (const href of [
       'https://www.cloudflare.com/privacypolicy/',
       'https://www.cloudflare.com/cookie-policy/',
       'https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement',
-      'https://itch.io/docs/legal/privacy-policy',
-      'https://github.com/AlzeLemon',
-      'https://alzelemon.itch.io/',
     ]) {
       assert.ok(info.externalLinks.includes(href), `${name}: missing policy link ${href}`);
     }
-    assert.deepEqual(info.internalLinks, ['#contact'], `${name}: internal policy links`);
+    assert.ok(info.externalLinks.every(href => !/itch\.io/i.test(href)), `${name}: policy should not link to itch.io`);
+    assert.deepEqual(info.internalLinks, ['#cookies-and-storage', '#contact'], `${name}: internal policy links`);
+    assert.deepEqual(info.contactLinks, ['mailto:contact@paper-alliances.com'], `${name}: privacy contact email`);
+    assert.match(info.contactText, /contact@paper-alliances\.com/, `${name}: contact section should show the email`);
+    assert.match(info.onlineText, /player name/, `${name}: online policy should name stored player names`);
+    assert.match(info.onlineText, /salted hashes/, `${name}: online policy should explain password storage`);
+    assert.match(info.onlineText, /visible only to their members/, `${name}: online policy should explain chat visibility`);
+    assert.match(info.downloadsText, /title screen automatically checks for a newer version/i, `${name}: policy should mention the automatic version check on the title screen`);
+    assert.match(info.retentionText, /30 days/, `${name}: online policy should state active-match retention`);
+    assert.match(info.retentionText, /finished match is retained for 7 days after its last activity/i, `${name}: online policy should state finished-match retention from last activity`);
+    assert.doesNotMatch(info.retentionText, /7 days after completion/i, `${name}: finished-match retention must not run from completion`);
+    assert.match(info.retentionText, /Expired rooms are no longer served/, `${name}: online policy should explain expiry`);
     assert.equal(info.backHref, './', `${name}: back link target`);
     assert.equal(info.backText, 'Back to Paper Alliances', `${name}: back link text`);
     assert.equal(info.topBar.text, 'Privacy Policy', `${name}: document top bar`);
@@ -1307,7 +1353,7 @@ try {
     assert.deepEqual(info.failedFonts, [], `${name}: privacy fonts failed`);
     await shot(`privacy-${name}.png`);
 
-    await cdp.eval(`document.querySelector('.policy-document a[href="#contact"]').click()`);
+    await cdp.eval(`document.querySelector('.paper-document a[href="#contact"]').click()`);
     await sleep(140);
     const anchor = await cdp.eval(`(() => {
       const heading = document.querySelector('#contact').getBoundingClientRect();
@@ -1322,7 +1368,7 @@ try {
     await cdp.eval(`window.scrollTo(0, document.documentElement.scrollHeight)`);
     await sleep(140);
     const bottom = await cdp.eval(`(() => {
-      const r = document.querySelector('.policy-nav__home').getBoundingClientRect();
+      const r = document.querySelector('.paper-nav__home').getBoundingClientRect();
       return {
         scrollY: window.scrollY,
         maxScrollY: document.documentElement.scrollHeight - innerHeight,
@@ -1336,6 +1382,203 @@ try {
     assert.ok(bottom.back.top >= 0 && bottom.back.bottom <= height + 1, `${name}: back link is not reachable at the end of the policy`);
     await shot(`privacy-${name}-bottom.png`);
   }
+
+  async function inspectPaperPage(pathname) {
+    await load({ waitForSummary: false, pathname });
+    return cdp.eval(`(() => {
+      const doc = document.querySelector('.paper-document');
+      const r = doc.getBoundingClientRect();
+      const bar = document.querySelector('.phase-bar').getBoundingClientRect();
+      const image = document.querySelector('.scene__map-image');
+      const outOfBounds = Array.from(doc.querySelectorAll('h1, h2, h3, p, li, a, time, code, th, td, kbd, strong, em'))
+        .filter(el => {
+          const b = el.getBoundingClientRect();
+          return b.left < r.left - 1 || b.right > r.right + 1;
+        })
+        .map(el => el.tagName + ': ' + el.textContent.replace(/\\s+/g, ' ').trim().slice(0, 60));
+      const tableWrap = doc.querySelector('.guide-table-wrap');
+      const emailButton = doc.querySelector('.report-email__link');
+      return {
+        title: document.title,
+        canonicalHref: document.querySelector('link[rel="canonical"]')?.href || '',
+        ogUrl: document.querySelector('meta[property="og:url"]')?.content || '',
+        ogImage: document.querySelector('meta[property="og:image"]')?.content || '',
+        twitterCard: document.querySelector('meta[name="twitter:card"]')?.content || '',
+        h1: document.querySelector('h1').textContent.replace(/\\s+/g, ' ').trim(),
+        topBar: { top: +bar.top.toFixed(1), bottom: +bar.bottom.toFixed(1), text: document.querySelector('.phase-bar').textContent.replace(/\\s+/g, ' ').trim() },
+        sectionHeadings: Array.from(doc.querySelectorAll('.paper-document__body h2')).map(el => el.textContent.trim()),
+        bodyText: doc.textContent.replace(/\\s+/g, ' ').trim(),
+        documentRect: { top: +r.top.toFixed(1), bottom: +r.bottom.toFixed(1), left: +r.left.toFixed(1), right: +r.right.toFixed(1), width: +r.width.toFixed(1) },
+        scrollWidth: document.documentElement.scrollWidth,
+        scrollHeight: document.documentElement.scrollHeight,
+        docOverflow: doc.scrollWidth - doc.clientWidth,
+        tableOverflow: tableWrap ? tableWrap.scrollWidth - tableWrap.clientWidth : 0,
+        textOutOfBounds: outOfBounds,
+        mapLoaded: image.complete && image.naturalWidth > 0,
+        scriptCount: document.scripts.length,
+        failedFonts: Array.from(document.fonts).filter(face => face.status === 'error').map(face => face.family),
+        counts: {
+          steps: doc.querySelectorAll('.guide-steps > li').length,
+          modes: doc.querySelectorAll('.guide-mode').length,
+          orders: doc.querySelectorAll('.guide-order').length,
+          tableRows: doc.querySelectorAll('.guide-table tbody tr').length
+        },
+        links: Array.from(doc.querySelectorAll('a')).map(a => ({
+          href: a.getAttribute('href'),
+          text: a.textContent.replace(/\\s+/g, ' ').trim()
+        })),
+        navLinks: Array.from(document.querySelectorAll('.paper-nav__home')).map(a => ({
+          href: a.getAttribute('href'),
+          text: a.textContent.replace(/\\s+/g, ' ').trim()
+        })),
+        emailButton: emailButton ? {
+          href: emailButton.getAttribute('href'),
+          text: emailButton.textContent.trim(),
+          fontSize: getComputedStyle(emailButton).fontSize
+        } : null
+      };
+    })()`);
+  }
+
+  async function inspectBottomNav(width, height, { allowNoScroll = false } = {}) {
+    await cdp.eval(`window.scrollTo(0, document.documentElement.scrollHeight)`);
+    await sleep(140);
+    const bottom = await cdp.eval(`(() => {
+      const rect = el => { const r = el.getBoundingClientRect(); return { top: +r.top.toFixed(1), right: +r.right.toFixed(1), bottom: +r.bottom.toFixed(1), left: +r.left.toFixed(1) }; };
+      return {
+        scrollY: window.scrollY,
+        maxScrollY: document.documentElement.scrollHeight - innerHeight,
+        links: Array.from(document.querySelectorAll('.paper-nav__home')).map(rect)
+      };
+    })()`);
+    if (!allowNoScroll || bottom.maxScrollY > 0) {
+      assert.ok(bottom.scrollY > 0, 'content page did not scroll');
+      assert.ok(bottom.scrollY >= bottom.maxScrollY - 1, 'could not reach the end of the content page');
+    }
+    assert.ok(bottom.links.length >= 1, 'missing bottom navigation');
+    for (const link of bottom.links) {
+      assert.ok(link.left >= 8 && link.right <= width - 8, 'bottom navigation leaves the viewport horizontally');
+      assert.ok(link.top >= 0 && link.bottom <= height + 1, 'bottom navigation is not reachable at the end of the page');
+    }
+    return bottom;
+  }
+
+  const contentViewports = [
+    { width: 1440, height: 900, mobile: false, name: 'desktop' },
+    { width: 390, height: 844, mobile: true, name: 'mobile' },
+    { width: 320, height: 568, mobile: true, name: 'tiny' },
+  ];
+
+  console.log('→ how to play');
+  const expectedGuideHeadings = [
+    'Choose your table',
+    'Your first turn',
+    'Orders at a glance',
+    'Supply centres and victory',
+    'Map controls',
+    'Playing online',
+    'Need a hand?',
+  ];
+  for (const { width, height, mobile, name } of contentViewports) {
+    await viewport(width, height, mobile);
+    const info = await inspectPaperPage('how-to-play.html');
+    const fullText = info.bodyText;
+    delete info.bodyText;
+    results.checks[`guide_${name}`] = info;
+    assert.equal(info.title, 'How to Play — Paper Alliances', `${name}: guide title`);
+    assert.equal(info.canonicalHref, 'https://paper-alliances.com/how-to-play', `${name}: guide canonical URL`);
+    assert.equal(info.ogUrl, 'https://paper-alliances.com/how-to-play', `${name}: guide og:url`);
+    assert.equal(info.ogImage, 'https://paper-alliances.com/og-image.jpg', `${name}: guide share image`);
+    assert.equal(info.twitterCard, 'summary_large_image', `${name}: guide Twitter card`);
+    assert.equal(info.h1, 'How to Play', `${name}: guide heading`);
+    assert.equal(info.topBar.text, 'How to Play', `${name}: guide top bar`);
+    assert.deepEqual(info.sectionHeadings, expectedGuideHeadings, `${name}: guide sections`);
+    assert.deepEqual(info.counts, { steps: 5, modes: 2, orders: 6, tableRows: 10 }, `${name}: guide components`);
+    assert.match(fullText, /reach 18 of the board's 34 supply centres with a sole lead/i, `${name}: guide goal`);
+    assert.match(fullText, /all seven cabinets active/i, `${name}: guide Sandbox rule`);
+    assert.match(fullText, /Standard games require seven connected players/i, `${name}: guide multiplayer rule`);
+    assert.match(fullText, /current demo is for Windows x64/i, `${name}: guide platform note`);
+    assert.match(fullText, /Lobby chat is visible to everyone in the lobby/i, `${name}: guide chat visibility`);
+    assert.doesNotMatch(fullText, /two to seven players|Pass and Play|eighteen supply centres/i, `${name}: removed inaccurate copy should not return`);
+    for (const href of ['mailto:contact@paper-alliances.com', 'report.html', 'privacy.html']) {
+      assert.ok(info.links.some(link => link.href === href), `${name}: guide missing link ${href}`);
+    }
+    assert.deepEqual(info.navLinks, [
+      { href: './', text: 'Back to Paper Alliances' },
+      { href: 'report.html', text: 'Report a problem' },
+    ], `${name}: guide navigation`);
+    assert.ok(info.documentRect.top >= info.topBar.bottom, `${name}: guide starts under the top bar`);
+    assert.ok(info.documentRect.left >= -0.5 && info.documentRect.right <= width + 0.5, `${name}: guide leaves the viewport horizontally`);
+    assert.equal(info.scrollWidth, width, `${name}: guide document width changed`);
+    assert.ok(info.docOverflow <= 1, `${name}: guide content overflows its paper panel`);
+    assert.ok(info.tableOverflow <= 1, `${name}: guide table scrolls sideways`);
+    assert.deepEqual(info.textOutOfBounds, [], `${name}: guide text is clipped`);
+    assert.equal(info.mapLoaded, true, `${name}: guide background map did not load`);
+    assert.equal(info.scriptCount, 0, `${name}: guide should not need JavaScript`);
+    assert.deepEqual(info.failedFonts, [], `${name}: guide fonts failed`);
+    await shot(`guide-${name}.png`);
+    await cdp.eval(`document.querySelector('#map-controls').scrollIntoView()`);
+    await sleep(140);
+    const controlsView = await cdp.eval(`(() => {
+      const heading = document.querySelector('#map-controls').getBoundingClientRect();
+      const bar = document.querySelector('.phase-bar').getBoundingClientRect();
+      return { headingTop: +heading.top.toFixed(1), barBottom: +bar.bottom.toFixed(1), scrollY: window.scrollY };
+    })()`);
+    results.checks[`guide_${name}_controls`] = controlsView;
+    assert.ok(controlsView.scrollY > 0, `${name}: could not scroll to the controls table`);
+    assert.ok(controlsView.headingTop >= controlsView.barBottom, `${name}: controls heading is hidden behind the fixed header`);
+    await shot(`guide-${name}-controls.png`);
+    results.checks[`guide_${name}_bottom`] = await inspectBottomNav(width, height);
+    await shot(`guide-${name}-bottom.png`);
+  }
+
+  console.log('→ report page');
+  for (const { width, height, mobile, name } of contentViewports) {
+    await viewport(width, height, mobile);
+    const info = await inspectPaperPage('report.html');
+    const fullText = info.bodyText;
+    delete info.bodyText;
+    results.checks[`report_${name}`] = info;
+    assert.equal(info.title, 'Report a Bug — Paper Alliances', `${name}: report title`);
+    assert.equal(info.canonicalHref, 'https://paper-alliances.com/report', `${name}: report canonical URL`);
+    assert.equal(info.ogUrl, 'https://paper-alliances.com/report', `${name}: report og:url`);
+    assert.equal(info.ogImage, 'https://paper-alliances.com/og-image.jpg', `${name}: report share image`);
+    assert.equal(info.twitterCard, 'summary_large_image', `${name}: report Twitter card`);
+    assert.equal(info.h1, 'Report a Bug', `${name}: report heading`);
+    assert.equal(info.topBar.text, 'Report a Bug', `${name}: report top bar`);
+    assert.deepEqual(info.sectionHeadings, [], `${name}: report should be a placeholder without extra sections`);
+    assert.match(fullText, /placeholder/i, `${name}: report placeholder text`);
+    assert.match(fullText, /contact@paper-alliances\.com/, `${name}: report email`);
+    assert.match(fullText, /To report a bug, please contact/i, `${name}: report email instruction`);
+    assert.ok(info.emailButton, `${name}: report email button missing`);
+    assert.equal(info.emailButton.text, 'contact@paper-alliances.com', `${name}: report email button text`);
+    assert.equal(info.emailButton.href, 'mailto:contact@paper-alliances.com', `${name}: report email button target`);
+    assert.deepEqual(info.navLinks, [
+      { href: './', text: 'Back to Paper Alliances' },
+    ], `${name}: report navigation`);
+    assert.ok(info.documentRect.top >= info.topBar.bottom, `${name}: report starts under the top bar`);
+    assert.ok(info.documentRect.left >= -0.5 && info.documentRect.right <= width + 0.5, `${name}: report leaves the viewport horizontally`);
+    assert.equal(info.scrollWidth, width, `${name}: report document width changed`);
+    assert.ok(info.docOverflow <= 1, `${name}: report content overflows its paper panel`);
+    assert.deepEqual(info.textOutOfBounds, [], `${name}: report text is clipped`);
+    assert.equal(info.mapLoaded, true, `${name}: report background map did not load`);
+    assert.equal(info.scriptCount, 0, `${name}: report page should not need JavaScript`);
+    assert.deepEqual(info.failedFonts, [], `${name}: report fonts failed`);
+    await shot(`report-${name}.png`);
+    results.checks[`report_${name}_bottom`] = await inspectBottomNav(width, height, { allowNoScroll: true });
+    await shot(`report-${name}-bottom.png`);
+  }
+
+  const sitemap = fs.readFileSync(path.join(SITE, 'sitemap.xml'), 'utf8');
+  for (const url of [
+    'https://paper-alliances.com/',
+    'https://paper-alliances.com/how-to-play',
+    'https://paper-alliances.com/privacy',
+    'https://paper-alliances.com/report',
+  ]) {
+    assert.ok(sitemap.includes(`<loc>${url}</loc>`), `sitemap should list ${url}`);
+  }
+  results.checks.sitemap = { urls: 4 };
 
   // Final background-manifest count and errors.
   results.checks.networkSummary = {
